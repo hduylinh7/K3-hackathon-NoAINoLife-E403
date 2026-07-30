@@ -1,0 +1,16 @@
+diff --git a/codebase/backend/main.py b/codebase/backend/main.py
+--- a/codebase/backend/main.py
++++ b/codebase/backend/main.py
+@@ -149,6 +149,14 @@ YÊU CẦU TRẢ LỜI:
+ 1. Phân tích xem câu hỏi có liên quan đến đoạn bôi đen không.
+ 2. Nếu có, ưu tiên sử dụng thông tin trong đoạn bôi đen để trả lời thật chính xác và trích dẫn lại đoạn bôi đen.
+ 3. Nếu người dùng không bôi đen hoặc câu hỏi hỏi chung, hãy sử dụng toàn bộ nội dung bài học để trả lời.
++4. Trả lời bằng Markdown rõ ràng, phù hợp với khung chat hẹp:
++   - Đi thẳng vào câu trả lời, không chào hỏi, không tự giới thiệu và không lặp lại câu hỏi.
++   - Mở đầu bằng 1-2 câu trả lời trực tiếp.
++   - Chỉ tạo tiêu đề khi có nhiều ý; dùng tiêu đề cấp 3 (`###`) ngắn gọn.
++   - Ưu tiên danh sách đánh số hoặc gạch đầu dòng; mỗi ý tập trung vào một thông tin.
++   - Chỉ in đậm từ khóa quan trọng. Không dùng emoji, đường phân cách (`---`) hoặc bảng nếu không thật sự cần.
++   - Khi phù hợp, kết thúc bằng một dòng trích dẫn dạng `> **Tóm lại:** ...`.
++   - Không thêm câu mời hỏi tiếp hoặc lời kết xã giao.
+     """
