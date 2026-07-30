@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import ReactMarkdown from 'react-markdown';
 import './App.css';
 
 function App() {
@@ -8,18 +9,31 @@ function App() {
   const [totalPages, setTotalPages] = useState(0);
   const [zoomScale, setZoomScale] = useState(1.0);
   const [isUploading, setIsUploading] = useState(false);
-  
+
   // Internal Text Storage for AI (Not displayed on UI directly)
   const [extractedPagesText, setExtractedPagesText] = useState([]);
   const [fullText, setFullText] = useState('');
-  
+
   // Highlight & Chat States
   const [highlightedText, setHighlightedText] = useState('');
   const [question, setQuestion] = useState('');
   const [activeTool, setActiveTool] = useState('read'); // 'read', 'pen', 'highlight'
   const [files, setFiles] = useState([]);
+  const [serverDocuments, setServerDocuments] = useState([]);
   const [chatHistory, setChatHistory] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Fetch Server Documents
+  useEffect(() => {
+    fetch('http://localhost:8001/api/documents')
+      .then(res => res.json())
+      .then(data => {
+        if (data.documents) {
+          setServerDocuments(data.documents);
+        }
+      })
+      .catch(err => console.error("Error fetching documents:", err));
+  }, []);
 
   // Refs
   const pdfCanvasRef = useRef(null);
@@ -31,7 +45,7 @@ function App() {
   // Render Visual PDF Page on Canvas & Transparent Text Layer
   const renderCurrentPage = useCallback(async () => {
     if (!pdfDoc || currentPage < 1 || currentPage > totalPages) return;
-    
+
     try {
       const page = await pdfDoc.getPage(currentPage);
       const viewport = page.getViewport({ scale: zoomScale });
@@ -65,12 +79,12 @@ function App() {
         textLayerDiv.style.height = `${viewport.height}px`;
 
         const textContent = await page.getTextContent();
-        
+
         textContent.items.forEach((item) => {
           if (!item.str.trim()) return;
           const tx = window.pdfjsLib.Util.transform(viewport.transform, item.transform);
           const fontSize = Math.sqrt(tx[0] * tx[0] + tx[1] * tx[1]);
-          
+
           const span = document.createElement('span');
           span.textContent = item.str + ' ';
           span.style.position = 'absolute';
@@ -95,6 +109,70 @@ function App() {
     renderCurrentPage();
   }, [renderCurrentPage]);
 
+  const loadPdfFromArrayBuffer = async (arrayBuffer, filename) => {
+    try {
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      } else {
+        throw new Error('Thư viện PDF.js chưa tải xong.');
+      }
+
+      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+      setPdfDoc(pdf);
+      setTotalPages(pdf.numPages);
+      // Skip the first blank page by starting at page 2 if there are multiple pages
+      setCurrentPage(pdf.numPages > 1 ? 2 : 1);
+
+      // Extract Text internally for RAG / AI (Not displayed on UI)
+      const extractedTexts = [];
+      let combinedText = '';
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items.map((item) => item.str).join(' ');
+        extractedTexts.push(pageText);
+        combinedText += `--- [Trang ${i}/${pdf.numPages}] ---\n${pageText}\n\n`;
+      }
+
+      setExtractedPagesText(extractedTexts);
+      setFullText(combinedText.trim());
+
+      setFiles((prev) => {
+        // If file already exists in list, just make it active
+        const exists = prev.find(f => f.name === filename);
+        if (exists) {
+          return prev.map(f => ({ ...f, active: f.name === filename }));
+        }
+        return [
+          { name: filename, active: true },
+          ...prev.map((f) => ({ ...f, active: false })),
+        ];
+      });
+      setHighlightedText('');
+      clearDrawingCanvas();
+    } catch (err) {
+      alert('Lỗi đọc file PDF: ' + err.message);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const loadDocumentFromUrl = async (filename) => {
+    setIsUploading(true);
+    try {
+      const response = await fetch(`http://localhost:8001/api/data/${filename}`);
+      if (!response.ok) throw new Error('Không thể tải tài liệu');
+      const arrayBuffer = await response.arrayBuffer();
+      await loadPdfFromArrayBuffer(arrayBuffer, filename);
+    } catch (error) {
+      alert(error.message);
+      setIsUploading(false);
+    }
+  };
+
   // Handle PDF Upload
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
@@ -103,47 +181,8 @@ function App() {
     setIsUploading(true);
 
     if (file.name.toLowerCase().endsWith('.pdf')) {
-      try {
-        if (window.pdfjsLib) {
-          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        } else {
-          throw new Error('Thư viện PDF.js chưa tải xong.');
-        }
-
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-
-        setPdfDoc(pdf);
-        setTotalPages(pdf.numPages);
-        setCurrentPage(1);
-
-        // Extract Text internally for RAG / AI (Not displayed on UI)
-        const extractedTexts = [];
-        let combinedText = '';
-
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
-          const textContent = await page.getTextContent();
-          const pageText = textContent.items.map((item) => item.str).join(' ');
-          extractedTexts.push(pageText);
-          combinedText += `--- [Trang ${i}/${pdf.numPages}] ---\n${pageText}\n\n`;
-        }
-
-        setExtractedPagesText(extractedTexts);
-        setFullText(combinedText.trim());
-
-        setFiles((prev) => [
-          { name: file.name, active: true },
-          ...prev.map((f) => ({ ...f, active: false })),
-        ]);
-        setHighlightedText('');
-        clearDrawingCanvas();
-      } catch (err) {
-        alert('Lỗi đọc file PDF: ' + err.message);
-      } finally {
-        setIsUploading(false);
-      }
+      const arrayBuffer = await file.arrayBuffer();
+      await loadPdfFromArrayBuffer(arrayBuffer, file.name);
     } else {
       // Text file fallback
       const reader = new FileReader();
@@ -249,7 +288,7 @@ function App() {
     setIsLoading(true);
 
     try {
-      const response = await fetch('http://localhost:8000/api/chat', {
+      const response = await fetch('http://localhost:8001/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -296,13 +335,31 @@ function App() {
 
         <div className="module-list">
           <div className="module-item active-module">
-            <div className="module-title">▼ Slide đã tải lên ({files.length})</div>
+            <div className="module-title">▼ Tài liệu môn học ({serverDocuments.length})</div>
             <div className="file-list">
-              {files.length === 0 ? (
+              {serverDocuments.length === 0 ? (
+                <div className="empty-files">Đang tải tài liệu...</div>
+              ) : (
+                serverDocuments.map((doc, idx) => (
+                  <div key={`server-${idx}`}
+                    className={`file-item ${files.find(f => f.name === doc && f.active) ? 'active-file' : ''}`}
+                    onClick={() => loadDocumentFromUrl(doc)}
+                    style={{ cursor: 'pointer' }}>
+                    <span className="icon">📚</span> {doc}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="module-item active-module">
+            <div className="module-title">▼ Slide tải lên ({files.filter(f => !serverDocuments.includes(f.name)).length})</div>
+            <div className="file-list">
+              {files.filter(f => !serverDocuments.includes(f.name)).length === 0 ? (
                 <div className="empty-files">Chưa có tài liệu nào. Bấm nút Upload ở trên.</div>
               ) : (
-                files.map((file, idx) => (
-                  <div key={idx} className={`file-item ${file.active ? 'active-file' : ''}`}>
+                files.filter(f => !serverDocuments.includes(f.name)).map((file, idx) => (
+                  <div key={`local-${idx}`} className={`file-item ${file.active ? 'active-file' : ''}`}>
                     <span className="icon">📄</span> {file.name}
                   </div>
                 ))
@@ -357,9 +414,20 @@ function App() {
             <button className="zoom-btn reset" onClick={handleZoomReset} title="Về 100%">100%</button>
           </div>
 
-          {activeTool === 'pen' && (
-            <button className="clear-btn" onClick={clearDrawingCanvas}>Xóa nét vẽ</button>
-          )}
+          <div className="action-buttons-group">
+            {activeTool === 'pen' && (
+              <button className="clear-btn" onClick={clearDrawingCanvas}>🗑️ Xóa nét vẽ</button>
+            )}
+
+            {highlightedText && (
+              <button className="clear-btn" onClick={() => {
+                setHighlightedText('');
+                if (window.getSelection) {
+                  window.getSelection().removeAllRanges();
+                }
+              }}>✖ Hủy bôi đen</button>
+            )}
+          </div>
         </div>
 
         <div className="slide-container">
@@ -437,7 +505,13 @@ function App() {
                 {msg.role === 'user' && msg.context && (
                   <div className="msg-context">Ngữ cảnh: {msg.context}</div>
                 )}
-                <div className="msg-content">{msg.content}</div>
+                <div className="msg-content">
+                  {msg.role === 'user' ? (
+                    msg.content
+                  ) : (
+                    <ReactMarkdown>{msg.content}</ReactMarkdown>
+                  )}
+                </div>
               </div>
             ))
           )}

@@ -1,5 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 import os
 from dotenv import load_dotenv
@@ -8,6 +10,19 @@ from google import genai
 load_dotenv()
 
 app = FastAPI()
+
+# Mount data folder for static file serving
+DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data"))
+if os.path.exists(DATA_DIR):
+    app.mount("/api/data", StaticFiles(directory=DATA_DIR), name="data")
+
+@app.get("/api/documents")
+async def get_documents():
+    if not os.path.exists(DATA_DIR):
+        return JSONResponse(status_code=404, content={"detail": "Data directory not found"})
+    
+    files = [f for f in os.listdir(DATA_DIR) if f.endswith(".pdf")]
+    return {"documents": files}
 
 app.add_middleware(
     CORSMiddleware,

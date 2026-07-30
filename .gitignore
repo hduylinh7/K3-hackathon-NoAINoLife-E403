@@ -4,7 +4,7 @@ env/
 __pycache__/
 *.pyc
 .env
-
+.venv
 # Node.js / Frontend
 node_modules/
 dist/
