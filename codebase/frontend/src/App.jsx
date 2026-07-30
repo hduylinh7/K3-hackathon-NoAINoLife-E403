@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
+import PdfPage from './PdfPage';
 import './App.css';
 
 function App() {
@@ -22,6 +23,7 @@ function App() {
   const [serverDocuments, setServerDocuments] = useState([]);
   const [chatHistory, setChatHistory] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [clearDrawingsTick, setClearDrawingsTick] = useState(0);
 
   // Fetch Server Documents
   useEffect(() => {
@@ -35,79 +37,10 @@ function App() {
       .catch(err => console.error("Error fetching documents:", err));
   }, []);
 
-  // Refs
-  const pdfCanvasRef = useRef(null);
-  const textLayerRef = useRef(null);
-  const drawingCanvasRef = useRef(null);
   const fileInputRef = useRef(null);
-  const [isDrawing, setIsDrawing] = useState(false);
 
-  // Render Visual PDF Page on Canvas & Transparent Text Layer
-  const renderCurrentPage = useCallback(async () => {
-    if (!pdfDoc || currentPage < 1 || currentPage > totalPages) return;
-
-    try {
-      const page = await pdfDoc.getPage(currentPage);
-      const viewport = page.getViewport({ scale: zoomScale });
-
-      // 1. Render Visual PDF Page on Canvas
-      const canvas = pdfCanvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-
-        const renderContext = {
-          canvasContext: ctx,
-          viewport: viewport,
-        };
-        await page.render(renderContext).promise;
-      }
-
-      // 2. Sync Drawing Canvas Size
-      const drawingCanvas = drawingCanvasRef.current;
-      if (drawingCanvas) {
-        drawingCanvas.width = viewport.width;
-        drawingCanvas.height = viewport.height;
-      }
-
-      // 3. Render Transparent Text Layer over Canvas for Selection
-      const textLayerDiv = textLayerRef.current;
-      if (textLayerDiv) {
-        textLayerDiv.innerHTML = '';
-        textLayerDiv.style.width = `${viewport.width}px`;
-        textLayerDiv.style.height = `${viewport.height}px`;
-
-        const textContent = await page.getTextContent();
-
-        textContent.items.forEach((item) => {
-          if (!item.str.trim()) return;
-          const tx = window.pdfjsLib.Util.transform(viewport.transform, item.transform);
-          const fontSize = Math.sqrt(tx[0] * tx[0] + tx[1] * tx[1]);
-
-          const span = document.createElement('span');
-          span.textContent = item.str + ' ';
-          span.style.position = 'absolute';
-          span.style.left = `${tx[4]}px`;
-          span.style.top = `${tx[5] - fontSize}px`;
-          span.style.fontSize = `${fontSize}px`;
-          span.style.fontFamily = 'sans-serif';
-          span.style.color = 'transparent';
-          span.style.lineHeight = '1';
-          span.style.whiteSpace = 'pre';
-          span.style.transformOrigin = '0 0';
-          textLayerDiv.appendChild(span);
-        });
-      }
-    } catch (err) {
-      console.error('Lỗi hiển thị trang PDF:', err);
-    }
-  }, [pdfDoc, currentPage, totalPages, zoomScale]);
-
-  // Re-render whenever page or zoom changes
-  useEffect(() => {
-    renderCurrentPage();
-  }, [renderCurrentPage]);
+  // Refs
+  
 
   const loadPdfFromArrayBuffer = async (arrayBuffer, filename) => {
     try {
@@ -152,8 +85,7 @@ function App() {
         ];
       });
       setHighlightedText('');
-      clearDrawingCanvas();
-    } catch (err) {
+          } catch (err) {
       alert('Lỗi đọc file PDF: ' + err.message);
     } finally {
       setIsUploading(false);
@@ -198,61 +130,25 @@ function App() {
           ...prev.map((f) => ({ ...f, active: false })),
         ]);
         setHighlightedText('');
-        clearDrawingCanvas();
-        setIsUploading(false);
+                setIsUploading(false);
       };
       reader.readAsText(file);
     }
   };
 
-  // Drawing Handlers
-  const startDrawing = (e) => {
-    if (activeTool !== 'pen') return;
-    const canvas = drawingCanvasRef.current;
-    const ctx = canvas.getContext('2d');
-    const rect = canvas.getBoundingClientRect();
-    ctx.beginPath();
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    setIsDrawing(true);
-  };
-
-  const draw = (e) => {
-    if (!isDrawing || activeTool !== 'pen') return;
-    const canvas = drawingCanvasRef.current;
-    const ctx = canvas.getContext('2d');
-    const rect = canvas.getBoundingClientRect();
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
-    ctx.stroke();
-  };
-
-  const stopDrawing = () => {
-    setIsDrawing(false);
-  };
-
-  const clearDrawingCanvas = () => {
-    const canvas = drawingCanvasRef.current;
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-  };
+    const handleClearDrawings = () => setClearDrawingsTick(prev => prev + 1);
 
   // Navigation
   const handlePrevPage = () => {
     if (currentPage > 1) {
       setCurrentPage((prev) => prev - 1);
-      clearDrawingCanvas();
-    }
+          }
   };
 
   const handleNextPage = () => {
     if (currentPage < totalPages) {
       setCurrentPage((prev) => prev + 1);
-      clearDrawingCanvas();
-    }
+          }
   };
 
   // Zooming
@@ -292,7 +188,7 @@ function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          slide_text: `[Đang xem Trang ${currentPage}/${totalPages}]\n${currentPageText}\n\n[Toàn bộ bài giảng]:\n${fullText}`,
+          slide_text: `[Toàn bộ bài giảng]:\n${fullText}`,
           highlighted_text: highlightedText || 'Không có đoạn bôi đen',
           question: userMsg,
         }),
@@ -393,17 +289,11 @@ function App() {
             </button>
           </div>
 
-          {/* Navigation Controls */}
+          {/* Total Pages */}
           <div className="pagination-controls">
-            <button className="page-nav-btn" onClick={handlePrevPage} disabled={currentPage <= 1}>
-              ◄
-            </button>
             <span className="page-indicator">
-              Trang {totalPages > 0 ? currentPage : 0} / {totalPages}
+              Tổng số {totalPages} trang (Cuộn để xem)
             </span>
-            <button className="page-nav-btn" onClick={handleNextPage} disabled={currentPage >= totalPages || totalPages === 0}>
-              ►
-            </button>
           </div>
 
           {/* Zoom Controls */}
@@ -416,7 +306,7 @@ function App() {
 
           <div className="action-buttons-group">
             {activeTool === 'pen' && (
-              <button className="clear-btn" onClick={clearDrawingCanvas}>🗑️ Xóa nét vẽ</button>
+              <button className="clear-btn" onClick={handleClearDrawings}>🗑️ Xóa nét vẽ</button>
             )}
 
             {highlightedText && (
@@ -439,28 +329,18 @@ function App() {
           ) : (
             <div className="pdf-viewport-wrapper">
               {pdfDoc ? (
-                <div
-                  className="pdf-page-container"
-                  onMouseUp={handleMouseUpSelection}
-                >
-                  {/* Visual PDF Page Canvas */}
-                  <canvas ref={pdfCanvasRef} className="pdf-render-canvas" />
-
-                  {/* Transparent Text Layer over Canvas for Selection */}
-                  <div
-                    ref={textLayerRef}
-                    className={`pdf-text-layer ${activeTool === 'highlight' ? 'highlight-active' : ''}`}
-                  />
-
-                  {/* Drawing Pen Canvas */}
-                  <canvas
-                    ref={drawingCanvasRef}
-                    className={`drawing-canvas ${activeTool === 'pen' ? 'pen-active' : ''}`}
-                    onMouseDown={startDrawing}
-                    onMouseMove={draw}
-                    onMouseUp={stopDrawing}
-                    onMouseLeave={stopDrawing}
-                  />
+                <div className="pdf-scroll-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', overflowY: 'auto' }}>
+                  {Array.from({ length: totalPages }, (_, i) => (
+                    <PdfPage
+                      key={i + 1}
+                      pageNumber={i + 1}
+                      pdfDoc={pdfDoc}
+                      zoomScale={zoomScale}
+                      activeTool={activeTool}
+                      onHighlight={handleMouseUpSelection}
+                      clearDrawingsTick={clearDrawingsTick}
+                    />
+                  ))}
                 </div>
               ) : fullText ? (
                 <div className="text-file-fallback" onMouseUp={handleMouseUpSelection}>
