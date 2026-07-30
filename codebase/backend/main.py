@@ -8,6 +8,7 @@ import re
 import requests
 from dotenv import load_dotenv
 from google import genai
+from google.genai import errors
 
 load_dotenv()
 
@@ -64,6 +65,30 @@ def robust_json_parse(raw_text: str):
                 pass
 
         raise
+
+def call_gemini(gemini_key: str, prompt: str):
+    client = genai.Client(api_key=gemini_key)
+    configured_model = os.getenv("GEMINI_MODEL", "gemini-3.6-flash").strip()
+    models_to_try = [
+        configured_model or "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash",
+    ]
+
+    last_error = None
+    for model in dict.fromkeys(models_to_try):
+        try:
+            return client.models.generate_content(
+                model=model,
+                contents=prompt,
+            )
+        except errors.APIError as exc:
+            last_error = exc
+            if exc.code != 404:
+                raise
+
+    raise last_error
 
 def call_openrouter(openrouter_key: str, prompt: str, max_tokens: int = 3500):
     env_model = os.getenv("OPENROUTER_MODEL", "").strip()
@@ -149,6 +174,14 @@ YÊU CẦU TRẢ LỜI:
 1. Phân tích xem câu hỏi có liên quan đến đoạn bôi đen không.
 2. Nếu có, ưu tiên sử dụng thông tin trong đoạn bôi đen để trả lời thật chính xác và trích dẫn lại đoạn bôi đen.
 3. Nếu người dùng không bôi đen hoặc câu hỏi hỏi chung, hãy sử dụng toàn bộ nội dung bài học để trả lời.
+4. Trả lời bằng Markdown rõ ràng, phù hợp với khung chat hẹp:
+   - Đi thẳng vào câu trả lời, không chào hỏi, không tự giới thiệu và không lặp lại câu hỏi.
+   - Mở đầu bằng 1-2 câu trả lời trực tiếp.
+   - Chỉ tạo tiêu đề khi có nhiều ý; dùng tiêu đề cấp 3 (`###`) ngắn gọn.
+   - Ưu tiên danh sách đánh số hoặc gạch đầu dòng; mỗi ý tập trung vào một thông tin.
+   - Chỉ in đậm từ khóa quan trọng. Không dùng emoji, đường phân cách (`---`) hoặc bảng nếu không thật sự cần.
+   - Khi phù hợp, kết thúc bằng một dòng trích dẫn dạng `> **Tóm lại:** ...`.
+   - Không thêm câu mời hỏi tiếp hoặc lời kết xã giao.
     """
 
     if openrouter_key and openrouter_key.strip():
@@ -161,17 +194,7 @@ YÊU CẦU TRẢ LỜI:
 
     if gemini_key and gemini_key != "your_api_key_here":
         try:
-            client = genai.Client(api_key=gemini_key)
-            try:
-                response = client.models.generate_content(
-                    model='gemini-2.0-flash',
-                    contents=prompt,
-                )
-            except Exception:
-                response = client.models.generate_content(
-                    model='gemini-1.5-flash',
-                    contents=prompt,
-                )
+            response = call_gemini(gemini_key, prompt)
             return {"answer": response.text}
         except Exception as e:
             error_msg = str(e)
@@ -240,11 +263,7 @@ YÊU CẦU BẮT BUỘC:
 
     if not raw_response and gemini_key and gemini_key != "your_api_key_here":
         try:
-            client = genai.Client(api_key=gemini_key)
-            try:
-                res = client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
-            except Exception:
-                res = client.models.generate_content(model='gemini-1.5-flash', contents=prompt)
+            res = call_gemini(gemini_key, prompt)
             raw_response = res.text
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Lỗi từ Gemini API: {str(e)}")

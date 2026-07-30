@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import './App.css';
 
 // Component rendering a single PDF page inside continuous scroll view
@@ -618,7 +620,24 @@ function App() {
                 {msg.role === 'user' && msg.context && (
                   <div className="msg-context">Ngữ cảnh: {msg.context}</div>
                 )}
-                <div className="msg-content">{msg.content}</div>
+                <div className="msg-content">
+                  {msg.role === 'ai' ? (
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={{
+                        a: ({ children, ...props }) => (
+                          <a {...props} target="_blank" rel="noreferrer">
+                            {children}
+                          </a>
+                        ),
+                      }}
+                    >
+                      {msg.content}
+                    </ReactMarkdown>
+                  ) : (
+                    msg.content
+                  )}
+                </div>
               </div>
             ))
           )}

@@ -509,19 +509,138 @@ body {
   border-radius: 12px;
   font-size: 13px;
   line-height: 1.5;
-  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .message.user .msg-content {
   background: #1d4ed8;
   color: white;
   border-bottom-right-radius: 2px;
+  white-space: pre-wrap;
 }
 
 .message.ai .msg-content {
   background: #f1f5f9;
   color: var(--text-main);
   border-bottom-left-radius: 2px;
+}
+
+.message.ai {
+  max-width: 100%;
+}
+
+.message.ai .msg-content > :first-child {
+  margin-top: 0;
+}
+
+.message.ai .msg-content > :last-child {
+  margin-bottom: 0;
+}
+
+.message.ai .msg-content p {
+  margin: 0 0 10px;
+}
+
+.message.ai .msg-content h1,
+.message.ai .msg-content h2,
+.message.ai .msg-content h3,
+.message.ai .msg-content h4 {
+  color: #0f172a;
+  letter-spacing: 0;
+  line-height: 1.3;
+  margin: 16px 0 7px;
+}
+
+.message.ai .msg-content h1,
+.message.ai .msg-content h2 {
+  font-size: 15px;
+}
+
+.message.ai .msg-content h3,
+.message.ai .msg-content h4 {
+  font-size: 14px;
+}
+
+.message.ai .msg-content ul,
+.message.ai .msg-content ol {
+  margin: 7px 0 11px;
+  padding-left: 20px;
+}
+
+.message.ai .msg-content li {
+  margin: 5px 0;
+  padding-left: 2px;
+}
+
+.message.ai .msg-content li::marker {
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.message.ai .msg-content strong {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.message.ai .msg-content blockquote {
+  border-left: 3px solid #2563eb;
+  color: #334155;
+  margin: 12px 0;
+  padding: 8px 0 8px 11px;
+}
+
+.message.ai .msg-content blockquote p {
+  margin: 0;
+}
+
+.message.ai .msg-content code {
+  background: #e2e8f0;
+  border-radius: 4px;
+  color: #0f172a;
+  font-size: 12px;
+  padding: 1px 4px;
+}
+
+.message.ai .msg-content pre {
+  background: #0f172a;
+  border-radius: 6px;
+  color: #e2e8f0;
+  margin: 10px 0;
+  overflow-x: auto;
+  padding: 10px;
+}
+
+.message.ai .msg-content pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.message.ai .msg-content a {
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.message.ai .msg-content table {
+  border-collapse: collapse;
+  display: block;
+  margin: 10px 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.message.ai .msg-content th,
+.message.ai .msg-content td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.message.ai .msg-content hr {
+  border: 0;
+  border-top: 1px solid #cbd5e1;
+  margin: 14px 0;
 }
 
 .msg-content.typing {
