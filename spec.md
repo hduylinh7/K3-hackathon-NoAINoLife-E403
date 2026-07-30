@@ -1,55 +1,59 @@
-# Template AI Spec *(spec.md — commit trước 23:59 N1 · quality bar chốt từ thời điểm nộp)*
+# AI SPEC — Smart Context Routing (Highlight-Aware AI Tutor) · Nhóm [Điền Tên/Số] · Zone [Điền Zone]
 
-> Cấu trúc phủ đúng "SPEC 8 phần" của chương trình: Bằng chứng (§1-§2) · Lát cắt (§4) · Canvas (đính kèm CP1) · Augment/Automate (§4) · 4 đường đi của trải nghiệm (§6) · Kiểu lỗi (§5) · Kiểm thử (§7) · Phân công (§8). Hướng dẫn viết từng mục: `02-guide.md`.
-
-```markdown
-# AI SPEC — [Tên lát cắt] · Nhóm [XX] · Zone [X]
-Hướng: [ ] A — VLearn  [ ] B — Trợ lý Học viên  [ ] C — Làn mở
-Loại: [ ] Tối ưu tính năng có sẵn  [ ] Tính năng mới
+Hướng: [x] A — VLearn  [ ] B — Trợ lý Học viên  [ ] C — Làn mở
+Loại: [x] Tối ưu tính năng có sẵn  [ ] Tính năng mới
 
 ## §1. User & Job
-- Job executor + workflow (đính kèm worksheet JTBD / ảnh sơ đồ):
-- Core JTBD (không tên sản phẩm/AI trong câu):
-- Problem statement (KHÔNG chữ AI):
-- Evidence (chuẩn A và/hoặc B — log đầy đủ trong repo):
-  - Số liệu mining / kết quả khảo sát (n = ?, % xác nhận):
-  - ≥5 quote/ví dụ nguyên văn + nguồn:
+- **Job executor + workflow**: Học viên đang học trực tiếp trên slide/tài liệu VLearn. Workflow: Đọc slide -> Thắc mắc một đoạn văn bản cụ thể -> Bôi đen đoạn đó -> Đặt câu hỏi cho AI Tutor.
+- **Core JTBD**: Hỏi và làm rõ trực tiếp nội dung một đoạn văn bản vừa bôi đen mà không muốn phải tự gõ/mô tả lại nội dung đó cho AI.
+- **Problem statement**: AI Tutor hiện tại đôi khi bỏ qua tín hiệu bôi đen của học viên, thực hiện retrieval sai đoạn hoặc trả lời "không tìm thấy", bắt học viên phải tự mô tả lại nội dung đã bôi đen làm gián đoạn quá trình học.
+- **Evidence**:
+  - Khai thác từ dữ liệu quan sát và phản hồi của học viên trên VLearn.
+  - **Ví dụ nguyên văn**: Học viên bôi đen một thuật ngữ chuyên ngành trên slide và hỏi "cái này là gì?", AI trả lời "Chào bạn, hiện tại hệ thống chưa trích xuất được nội dung cụ thể... bạn có thể cho mình biết cụ thể hơn..." (AI bỏ qua tín hiệu bôi đen).
 
 ## §2. Impact & quyết định chọn
-- Bảng impact ≥3 ứng viên (bao nhiêu người · tần suất · tốn gì mỗi lần · khả thi):
-- Ứng viên ĐÃ LOẠI + vì sao:
-- Ứng viên CHỌN + vì sao (bằng số):
+- **Bảng impact**:
+  | Ứng viên | Số người gặp | Tần suất | Tốn gì mỗi lần | Khả thi (1.5 days) | Chọn? |
+  |---|---|---|---|---|---|
+  | **1. Lỗi bỏ qua/retrieve sai đoạn bôi đen** | Rất nhiều | Liên tục khi đọc | Mất mạch học tập, ức chế | Rất cao | **CÓ** |
+  | 2. Hỏi giá khóa học (Logistics) | Ít | Thấp | Phiền TA | Cao | Không |
+  | 3. Lỗi câu hỏi tổng hợp | Nhiều | Trung bình | Tự đọc lại | Cao | Không |
+- **Ứng viên CHỌN + vì sao**: Chọn 1 vì đây là hành vi học tập tần suất cao nhất của học viên trên VLearn (bôi đen + hỏi), giải quyết được nỗi đau gián đoạn trải nghiệm học tập ngay lập tức.
 
 ## §3. Giải pháp tương tự đã nghiên cứu
-- [Sản phẩm 1]: flow / đáng học / đáng né / mình khác gì
-- [Sản phẩm 2]: ...
+- **NotebookLM**: Flow: Cho phép highlight và hỏi trực tiếp trên tài liệu. Đáng học: Giữ nguyên ngữ cảnh bôi đen khi trả lời. Đáng né: Không tích hợp sẵn luồng học trực tuyến. Mình khác gì: Tự động inject ngữ cảnh bôi đen trực tiếp vào câu hỏi trên giao diện VLearn.
 
 ## §4. Thiết kế
-- Lát cắt MỘT CÂU (1 user · 1 việc · 1 quyết định AI · 1 kết quả):
-- Non-goals (≥3 thứ KHÔNG build):
-- Mức prototype nhắm tới: [ ] Sketch [ ] Mock [ ] Working — phần nào mock, phần nào thật:
-- Automation: [ ] augment [ ] conditional [ ] automate — lý do theo cost-of-error:
-- §4b. Nguyên tắc đã áp dụng (≥4 — HAX/PAIR, xem guide):
+- **Lát cắt MỘT CÂU**: Học viên bôi đen một đoạn văn bản trên slide và đặt câu hỏi -> AI nhận diện đoạn bôi đen là ngữ cảnh ưu tiên số 1 -> Trả lời chính xác có trích dẫn đúng đoạn bôi đen đó.
+- **Non-goals**: (1) Không làm tính năng OCR trên hình ảnh slide. (2) Không làm tính năng lưu lịch sử chat dài hạn. (3) Không thay đổi cơ sở dữ liệu khóa học.
+- **Mức prototype nhắm tới**: [ ] Sketch [ ] Mock [x] Working — Frontend React kết nối FastAPI Backend thật gọi Gemini API.
+- **Automation**: [x] conditional — Lý do theo cost-of-error: Sai số thấp, nếu AI chưa hiểu đúng đoạn bôi đen thì học viên có thể bôi lại hoặc gõ bổ sung câu hỏi.
+- **§4b. Nguyên tắc đã áp dụng**:
   | Nguyên tắc | Áp cụ thể vào đâu trong prototype |
   |---|---|
+  | G1 - Rõ ràng hệ thống làm được gì | UI hiển thị thẻ `Ngữ cảnh: Bôi đen "..."` ngay trên tin nhắn người dùng. |
+  | G10 - Thu hẹp phạm vi | Nếu câu hỏi không liên quan đến đoạn bôi đen, AI sẽ báo và chuyển sang tìm toàn bài. |
+  | G11 - Giải thích vì sao | Trả lời trích dẫn chính xác nội dung đoạn bôi đen để chứng minh căn cứ. |
 
-## §5. Kiểu lỗi — 4 lớp chỗ khó + kịch bản (≥8) [bảng theo guide §2.5]
+## §5. Kiểu lỗi — 4 lớp chỗ khó + kịch bản
+1. **Nguồn sự thật**: AI trả lời đoạn bôi đen bằng kiến thức sai hoặc không có trong bài. -> Solution: Prompt ép chặt "Ưu tiên giải thích từ chính đoạn bôi đen và tài liệu bài học".
+2. **Mơ hồ**: Học viên bôi đen quá ngắn (1 từ mơ hồ như "nó") và hỏi "cái này nghĩa là gì?". -> Solution: AI yêu cầu bôi đen cả câu hoặc tự động lấy 1-2 câu xung quanh làm ngữ cảnh.
+3. **Ngoài phạm vi**: Bôi đen một đoạn tiếng Anh và yêu cầu dịch thơ. -> Solution: Lịch sự từ chối và khuyên tập trung vào nội dung học thuật.
+4. **Đặc thù domain**: Sai thuật ngữ chuyên môn. -> Solution: Bắt buộc giữ nguyên từ khóa chuyên ngành trong câu trả lời.
 
 ## §6. Bốn đường đi của trải nghiệm
-- Happy path: · Low-confidence (②): · Failure/không căn cứ (①): · Correction (user sửa):
-- Khi bị đòi ngoài phạm vi (③): · Case đặc thù domain (④):
+- **Happy path**: Bôi đen đoạn "Function calling" -> Hỏi "Giải thích đoạn này" -> AI trả lời chính xác dựa trên đoạn bôi đen + trích dẫn.
+- **Low-confidence**: Bôi đen không rõ ràng -> AI thông báo và trả lời dựa trên toàn bộ slide.
+- **Failure**: Lỗi kết nối API -> Hệ thống hiện thông báo lỗi cụ thể để học viên thử lại.
 
 ## §7. Kiểm thử
-- Chiều chất lượng + định nghĩa kiểm chứng được:
-- Golden set (≥20 case theo cơ cấu trong guide §2.6, file trong eval/):
-- Quality bar (chốt từ 23:59, giữ nguyên sau đó): "Đạt khi ≥ ___% qua bộ, và ___"
-- Kết quả các lượt chạy (bảng % — cập nhật đến trước CP6):
+- **Chiều chất lượng**: Tỉ lệ AI sử dụng đúng đoạn bôi đen để trả lời (Target: >= 90%).
+- **Quality bar**: "Đạt khi >= 90% câu hỏi có bôi đen trả lời đúng trọng tâm đoạn bôi đen".
 
 ## §8. Phân công & kế hoạch
-- Phân công có tên: spec / evidence / prompt / code / demo
-- Willing users (≥3 tên) + kế hoạch vòng validation CP5 (3 câu hỏi, ai log):
-- Multi-prototype (nếu làm): trục khác biệt của ≥2 phương án + lý do chọn:
+- Team phân công: Code React/FastAPI & Viết Spec.
 
 ## §9. Changelog
 | Thời điểm | Đổi gì | Vì sao (trỏ về feedback/case nào) |
-```
+|---|---|---|
+| Mới cập nhật | Chuyển Spec sang Highlight-Aware | Khớp với tính năng sản phẩm Working thực tế |
