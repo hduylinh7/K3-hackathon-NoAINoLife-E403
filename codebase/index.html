@@ -8,61 +8,149 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body>
-    <div class="app-container">
-        <!-- Sidebar / Document Panel -->
-        <div class="document-panel">
-            <div class="panel-header">
-                <h2><i class="fa-solid fa-file-lines"></i> Day 04: Prompt Engineering & Tool Calling</h2>
+<body class="light-theme">
+    <div class="app-header">
+        <div class="logo">
+            <i class="fa-solid fa-graduation-cap" style="color: #6366f1;"></i> <strong>VLearn</strong>
+        </div>
+        <div class="header-doc-title">
+            <i class="fa-regular fa-file-pdf"></i>
+            <div>
+                <strong>day01_302.pdf</strong>
+                <span>COMP2010 - Lecture_material</span>
             </div>
-            <div class="document-content">
-                <h1>Bài 4: Kỹ thuật Prompt và Gọi Công cụ</h1>
-                <p>Trong bài học này, chúng ta sẽ tìm hiểu về cách thiết kế Prompt hiệu quả để tương tác với các Mô hình Ngôn ngữ Lớn (LLMs).</p>
-                
-                <h3>1. Function Calling là gì?</h3>
-                <p>Function calling (hay tool calling) là khả năng của LLM để sinh ra cấu trúc dữ liệu JSON khớp với một schema hàm được định nghĩa trước. Điều này cho phép ứng dụng của bạn gọi các API bên ngoài một cách linh hoạt.</p>
-                <p>Ví dụ: Khi người dùng hỏi "Thời tiết hôm nay thế nào?", model sẽ không cố đoán mà sẽ gọi hàm <code>get_weather()</code>.</p>
-                
-                <h3>2. Tham số Temperature</h3>
-                <p>Temperature kiểm soát tính ngẫu nhiên của model. Giá trị gần 0 cho kết quả ổn định, có thể dự đoán được. Giá trị gần 1 cho kết quả sáng tạo, ngẫu nhiên hơn.</p>
-                
-                <h3>3. Cấu trúc Prompt Hiệu Quả</h3>
-                <p>Một prompt tốt thường bao gồm: Ngữ cảnh (Context), Hướng dẫn (Instruction), Dữ liệu đầu vào (Input data), và Định dạng đầu ra (Output indicator).</p>
-                
-                <p class="fade-text">... (Nội dung toàn bộ transcript dài 20 trang)</p>
+        </div>
+        <div class="header-actions">
+            <button class="btn-icon">VI</button>
+            <button class="btn-icon"><i class="fa-regular fa-moon"></i></button>
+            <button class="btn-profile"><i class="fa-regular fa-user"></i> Sinh viên ẩn danh</button>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <!-- Sidebar / Course Material Panel -->
+        <div class="sidebar-panel">
+            <div class="sidebar-header">
+                <h3><i class="fa-solid fa-book-open"></i> Học liệu môn học</h3>
+                <p>Chương, slide và tài liệu đã upload</p>
+            </div>
+            <div class="course-list">
+                <div class="course-day expanded">
+                    <div class="day-header">
+                        <div>
+                            <i class="fa-regular fa-circle-play"></i> <strong>Day 1</strong>
+                            <div class="subtitle">2 TÀI LIỆU • ACTIVE</div>
+                        </div>
+                        <span class="badge-studying">STUDYING</span>
+                    </div>
+                    <div class="day-content">
+                        <div class="doc-item active">
+                            <i class="fa-regular fa-file-pdf" style="color: #6366f1;"></i>
+                            <div>
+                                <strong>day01_302.pdf</strong>
+                                <span>83 trang</span>
+                            </div>
+                            <i class="fa-solid fa-check-circle check-icon"></i>
+                        </div>
+                        <div class="doc-item">
+                            <i class="fa-regular fa-file-pdf"></i>
+                            <div>
+                                <strong>material_mrxpq9...</strong>
+                                <span>32 trang</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Other Days -->
+                <div class="course-day">
+                    <div class="day-header">
+                        <div>
+                            <i class="fa-regular fa-circle-play"></i> <strong>Day 2</strong>
+                            <div class="subtitle">1 TÀI LIỆU • ACTIVE</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                </div>
+                <div class="course-day">
+                    <div class="day-header">
+                        <div>
+                            <i class="fa-regular fa-circle-play"></i> <strong>Day 3</strong>
+                            <div class="subtitle">2 TÀI LIỆU • ACTIVE</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                </div>
+                <div class="course-day">
+                    <div class="day-header">
+                        <div>
+                            <i class="fa-regular fa-circle-play"></i> <strong>Day 4</strong>
+                            <div class="subtitle">3 TÀI LIỆU • ACTIVE</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Document Viewer Panel -->
+        <div class="viewer-panel">
+            <div class="viewer-toolbar">
+                <div class="tool-group">
+                    <button class="tool-btn"><i class="fa-solid fa-mouse-pointer"></i> Đọc</button>
+                    <button class="tool-btn"><i class="fa-solid fa-pen"></i> Bút</button>
+                    <button class="tool-btn active"><i class="fa-solid fa-highlighter"></i> Highlight</button>
+                </div>
+                <div class="page-indicator">Trang <span id="current-page">1</span> - 1 note</div>
+                <div class="zoom-controls">
+                    <button class="icon-btn"><i class="fa-solid fa-minus"></i></button>
+                    <span>104%</span>
+                    <button class="icon-btn"><i class="fa-solid fa-plus"></i></button>
+                </div>
+                <div class="tool-group">
+                    <button class="icon-btn"><i class="fa-solid fa-download"></i></button>
+                    <button class="icon-btn"><i class="fa-regular fa-bookmark"></i></button>
+                    <button class="icon-btn"><i class="fa-solid fa-rotate-left"></i></button>
+                    <button class="icon-btn"><i class="fa-regular fa-trash-can"></i></button>
+                </div>
+            </div>
+            
+            <div class="viewer-content" id="slide-container">
+                <!-- Slides will be rendered here via JS -->
             </div>
         </div>
 
         <!-- Chat Panel -->
         <div class="chat-panel">
-            <div class="panel-header glass-header">
-                <h2><i class="fa-solid fa-robot"></i> AI Tutor</h2>
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-robot"></i> VLearn Tutor</h2>
                 <div class="status-indicator">
                     <span class="pulse"></span> Online
                 </div>
             </div>
+            <div class="quota-bar">
+                <div class="quota-text">Quota Tutor trong ngày <span>9 / 15 câu</span> <span class="badge-byok">BYOK</span></div>
+                <div class="progress-bar"><div class="progress-fill" style="width: 60%;"></div></div>
+            </div>
             
             <div class="chat-history" id="chat-history">
+                <!-- Chat messages -->
                 <div class="message ai-message">
                     <div class="avatar"><i class="fa-solid fa-robot"></i></div>
                     <div class="message-content">
-                        Chào bạn! Mình là AI Tutor. Mình đã nạp xong tài liệu "Day 04". Bạn cần hỏi chi tiết một khái niệm hay muốn mình tổng hợp lại kiến thức?
+                        Chào bạn! Mình là AI Tutor. Mình đã nạp xong tài liệu. Bạn cần hỏi chi tiết khái niệm nào hay muốn mình tổng hợp lại kiến thức?
                     </div>
                 </div>
             </div>
 
             <div class="chat-input-area">
-                <div class="quick-prompts">
-                    <button class="chip" onclick="setInput('Function calling là gì?')">Hỏi chi tiết</button>
-                    <button class="chip highlight" onclick="setInput('Tóm tắt bài hôm nay')">Hỏi tổng hợp</button>
-                </div>
                 <form id="chat-form" class="input-container">
-                    <input type="text" id="user-input" placeholder="Nhập câu hỏi của bạn..." autocomplete="off">
+                    <input type="text" id="user-input" placeholder="Nhập câu hỏi hoặc bôi đen tài liệu..." autocomplete="off">
                     <button type="submit" id="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
                 </form>
             </div>
         </div>
     </div>
+    <script src="slides_data.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

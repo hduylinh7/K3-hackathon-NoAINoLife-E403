@@ -1,0 +1,27 @@
+{
+  "name": "ai-tutor-hackathon-team",
+  "version": "1.0.0",
+  "description": "Danh sách thành viên:\r - [Mã HV] - [Họ tên] (Phân công: Thuyết trình, viết Spec)\r - [Mã HV] - [Họ tên] (Phân công: Code Prototype)\r - [Mã HV] - [Họ tên] (Phân công: Chuẩn bị Data, Golden Set)",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hduylinh7/ai-tutor-hackathon-team.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/hduylinh7/ai-tutor-hackathon-team/issues"
+  },
+  "homepage": "https://github.com/hduylinh7/ai-tutor-hackathon-team#readme",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "groq-sdk": "^1.4.1"
+  }
+}

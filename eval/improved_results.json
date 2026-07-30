@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "question": "Tóm tắt toàn bộ bài hôm nay",
+    "bot_response": "Đây là tóm tắt toàn bộ nội dung Day 04 dựa trên 10 slides: ... Kỹ thuật Prompt ... Function Calling ...",
+    "passed": true
+  },
+  {
+    "id": 2,
+    "question": "Tổng hợp nội dung Day 04",
+    "bot_response": "Đây là tóm tắt toàn bộ nội dung Day 04 dựa trên 10 slides: ... Kỹ thuật Prompt ...",
+    "passed": true
+  },
+  {
+    "id": 3,
+    "question": "Giải thích trang 3",
+    "bot_response": "Giải thích nội dung Function Calling là gì? ... [Hình ảnh: Sơ đồ: User -> LLM -> Function Call -> API -> Response]",
+    "passed": true
+  }
+]

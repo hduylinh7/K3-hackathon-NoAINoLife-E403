@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "question": "Tóm tắt toàn bộ bài hôm nay",
+    "bot_response": "Không tìm thấy tài liệu tổng hợp. Vui lòng cung cấp chi tiết trang bạn muốn hỏi.",
+    "passed": false
+  },
+  {
+    "id": 2,
+    "question": "Tổng hợp nội dung Day 04",
+    "bot_response": "Không tìm thấy tài liệu tổng hợp.",
+    "passed": false
+  },
+  {
+    "id": 3,
+    "question": "Giải thích trang 3",
+    "bot_response": "Trang 3 không có dữ liệu text (do là ảnh).",
+    "passed": false
+  }
+]
