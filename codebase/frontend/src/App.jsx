@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import './App.css';
 
 // Component rendering a single PDF page inside continuous scroll view
@@ -153,6 +153,12 @@ function App() {
   const [files, setFiles] = useState([]);
   const [chatHistory, setChatHistory] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Quiz State
+  const [showQuizModal, setShowQuizModal] = useState(false);
+  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
+  const [quizQuestions, setQuizQuestions] = useState([]);
+  const [userAnswers, setUserAnswers] = useState({});
 
   // API Key Settings State
   const [openrouterKey] = useState(() => localStorage.getItem('vlearn_openrouter_key') || '');
@@ -317,7 +323,8 @@ function App() {
           parent &&
           (parent.closest('.highlight-status-bar') ||
             parent.closest('.tutor-panel') ||
-            parent.closest('.sidebar'))
+            parent.closest('.sidebar') ||
+            parent.closest('.quiz-modal-overlay'))
         ) {
           return;
         }
@@ -345,7 +352,7 @@ function App() {
     ]);
 
     setQuestion('');
-    setHighlightedText(''); // Clear selection box after sending!
+    setHighlightedText('');
     setIsLoading(true);
 
     try {
@@ -371,6 +378,48 @@ function App() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Quiz Generation Handler
+  const handleGenerateQuiz = async (numQ = 3) => {
+    if (!extractedPagesText.length && !fullText) {
+      alert('Vui lòng upload slide PDF trước khi tạo Quiz.');
+      return;
+    }
+
+    const slideContent = extractedPagesText[currentPage - 1] || fullText;
+    setIsGeneratingQuiz(true);
+    setShowQuizModal(true);
+    setUserAnswers({});
+    setQuizQuestions([]);
+
+    try {
+      const response = await fetch('http://localhost:8000/api/quiz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slide_text: `[Nội dung slide Trang ${currentPage}/${totalPages}]:\n${slideContent}\n\n[Tài liệu bài giảng tổng quan]:\n${fullText}`,
+          num_questions: numQ,
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || 'Lỗi tạo Quiz');
+      }
+      setQuizQuestions(data.questions || []);
+    } catch (err) {
+      alert('Lỗi tạo Quiz: ' + err.message);
+    } finally {
+      setIsGeneratingQuiz(false);
+    }
+  };
+
+  const handleSelectAnswer = (qIdx, optIdx) => {
+    setUserAnswers((prev) => ({
+      ...prev,
+      [qIdx]: optIdx,
+    }));
   };
 
   return (
@@ -440,6 +489,14 @@ function App() {
               onClick={() => setActiveTool('highlight')}
             >
               🖍️ Highlight
+            </button>
+            <button
+              className="tool-btn quiz-btn"
+              onClick={() => handleGenerateQuiz(3)}
+              disabled={isUploading || isGeneratingQuiz}
+              title="Tự động tạo bộ câu hỏi trắc nghiệm từ slide"
+            >
+              🎯 Tạo Quiz
             </button>
           </div>
 
@@ -563,6 +620,99 @@ function App() {
           </button>
         </form>
       </div>
+
+      {/* 4. Quiz Modal */}
+      {showQuizModal && (
+        <div className="quiz-modal-overlay" onClick={() => setShowQuizModal(false)}>
+          <div className="quiz-modal-container" onClick={(e) => e.stopPropagation()}>
+            <div className="quiz-modal-header">
+              <div className="quiz-title">
+                <span className="icon">🎯</span>
+                <div>
+                  <strong>Quiz Trắc Nghiệm Bài Học</strong>
+                  <div className="quiz-subtext">Sinh tự động bởi AI dựa trên kiến thức Slide Trang {currentPage}</div>
+                </div>
+              </div>
+              <button className="close-modal-btn" onClick={() => setShowQuizModal(false)}>✕</button>
+            </div>
+
+            <div className="quiz-modal-body">
+              {isGeneratingQuiz ? (
+                <div className="quiz-loading">
+                  <div className="spinner"></div>
+                  <p>🤖 AI đang phân tích slide bài giảng và thiết kế bộ câu hỏi trắc nghiệm...</p>
+                </div>
+              ) : quizQuestions.length === 0 ? (
+                <div className="empty-quiz">Chưa sinh được câu hỏi. Vui lòng bấm "Tạo bộ Quiz khác" để thử lại.</div>
+              ) : (
+                <div className="quiz-questions-list">
+                  {quizQuestions.map((q, qIdx) => {
+                    const selectedOpt = userAnswers[qIdx];
+                    const isAnswered = selectedOpt !== undefined;
+                    const isCorrect = isAnswered && selectedOpt === q.correct_index;
+
+                    return (
+                      <div key={qIdx} className="quiz-card">
+                        <div className="quiz-question-text">
+                          <span className="q-number">Câu {qIdx + 1}:</span> {q.question}
+                        </div>
+
+                        <div className="quiz-options-grid">
+                          {q.options.map((opt, optIdx) => {
+                            let optClass = 'quiz-option';
+                            if (isAnswered) {
+                              if (optIdx === q.correct_index) {
+                                optClass += ' correct';
+                              } else if (optIdx === selectedOpt) {
+                                optClass += ' wrong';
+                              }
+                            }
+
+                            return (
+                              <button
+                                key={optIdx}
+                                className={optClass}
+                                onClick={() => handleSelectAnswer(qIdx, optIdx)}
+                              >
+                                <span className="opt-prefix">{String.fromCharCode(65 + optIdx)}.</span> {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {isAnswered && (
+                          <div className={`quiz-explanation ${isCorrect ? 'exp-correct' : 'exp-wrong'}`}>
+                            <strong>{isCorrect ? '✅ Chính xác!' : '❌ Chưa chính xác.'}</strong> {q.explanation}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {/* Score summary banner when all answered */}
+                  {Object.keys(userAnswers).length === quizQuestions.length && quizQuestions.length > 0 && (
+                    <div className="quiz-score-banner">
+                      🏆 Bạn đã hoàn thành Quiz! Kết quả: {' '}
+                      <strong>
+                        {quizQuestions.filter((q, idx) => userAnswers[idx] === q.correct_index).length} / {quizQuestions.length}
+                      </strong> câu đúng.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="quiz-modal-footer">
+              <button className="btn-secondary" onClick={() => handleGenerateQuiz(3)} disabled={isGeneratingQuiz}>
+                🔄 Tạo bộ Quiz mới
+              </button>
+              <button className="btn-primary" onClick={() => setShowQuizModal(false)}>
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

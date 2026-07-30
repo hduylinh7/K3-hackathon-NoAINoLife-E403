@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
 import os
+import json
 import requests
 from dotenv import load_dotenv
 from google import genai
@@ -23,6 +24,10 @@ class ChatRequest(BaseModel):
     slide_text: str
     highlighted_text: str
     question: str
+
+class QuizRequest(BaseModel):
+    slide_text: str
+    num_questions: Optional[int] = 3
 
 def call_openrouter(openrouter_key: str, prompt: str):
     env_model = os.getenv("OPENROUTER_MODEL", "").strip()
@@ -80,7 +85,6 @@ async def chat(request: ChatRequest):
     openrouter_model_env = os.getenv("OPENROUTER_MODEL")
     gemini_key = os.getenv("GEMINI_API_KEY")
 
-    # Neu nguoi dung lo dan key vao OPENROUTER_MODEL
     if not openrouter_key and openrouter_model_env and openrouter_model_env.strip().startswith("sk-or-v1-"):
         openrouter_key = openrouter_model_env.strip()
 
@@ -109,7 +113,6 @@ YÊU CẦU TRẢ LỜI:
 3. Nếu người dùng không bôi đen hoặc câu hỏi hỏi chung, hãy sử dụng toàn bộ nội dung bài học để trả lời.
     """
 
-    # 1. Thử dùng OpenRouter trước nếu có OPENROUTER_API_KEY (hoặc key trong env)
     if openrouter_key and openrouter_key.strip():
         try:
             answer = call_openrouter(openrouter_key.strip(), prompt)
@@ -118,7 +121,6 @@ YÊU CẦU TRẢ LỜI:
             if not gemini_key or gemini_key == "your_api_key_here":
                 raise HTTPException(status_code=500, detail=f"Lỗi từ OpenRouter API: {str(e)}")
 
-    # 2. Thử dùng Gemini API nếu có GEMINI_API_KEY
     if gemini_key and gemini_key != "your_api_key_here":
         try:
             client = genai.Client(api_key=gemini_key)
@@ -143,3 +145,83 @@ YÊU CẦU TRẢ LỜI:
             raise HTTPException(status_code=500, detail=f"Lỗi từ Gemini API: {error_msg}")
 
     raise HTTPException(status_code=400, detail="Không thể thực thi vì thiếu API Key hợp lệ.")
+
+@app.post("/api/quiz")
+async def generate_quiz(request: QuizRequest):
+    load_dotenv(override=True)
+    openrouter_key = os.getenv("OPENROUTER_API_KEY")
+    openrouter_model_env = os.getenv("OPENROUTER_MODEL")
+    gemini_key = os.getenv("GEMINI_API_KEY")
+
+    if not openrouter_key and openrouter_model_env and openrouter_model_env.strip().startswith("sk-or-v1-"):
+        openrouter_key = openrouter_model_env.strip()
+
+    if not openrouter_key and (not gemini_key or gemini_key == "your_api_key_here"):
+        raise HTTPException(
+            status_code=400, 
+            detail="Chưa cấu hình API Key hợp lệ trong file .env của Backend."
+        )
+
+    num_q = request.num_questions or 3
+    prompt = f"""
+Bạn là chuyên gia giáo dục tạo câu hỏi trắc nghiệm kiểm tra kiến thức cho học viên.
+Dựa vào NỘI DUNG BÀI GIẢNG dưới đây:
+
+{request.slide_text}
+
+Hãy soạn chính xác {num_q} câu hỏi trắc nghiệm khách quan (multiple-choice quiz).
+YÊU CẦU BẮT BUỘC:
+- Trả về DẠNG MẢNG JSON THUẦN TÚY (JSON Array). KHÔNG chèn văn bản dẫn dắt hay Markdown codeblocks như ```json.
+- Mỗi phần tử trong mảng là một câu hỏi dạng JSON có đúng các trường sau:
+[
+  {{
+    "id": 1,
+    "question": "Nội dung câu hỏi trắc nghiệm?",
+    "options": [
+      "Đáp án A",
+      "Đáp án B",
+      "Đáp án C",
+      "Đáp án D"
+    ],
+    "correct_index": 0,
+    "explanation": "Giải thích chi tiết lý do vì sao đáp án đúng."
+  }}
+]
+    """
+
+    raw_response = ""
+    if openrouter_key and openrouter_key.strip():
+        try:
+            raw_response = call_openrouter(openrouter_key.strip(), prompt)
+        except Exception as e:
+            if not gemini_key or gemini_key == "your_api_key_here":
+                raise HTTPException(status_code=500, detail=f"Lỗi từ OpenRouter: {str(e)}")
+
+    if not raw_response and gemini_key and gemini_key != "your_api_key_here":
+        try:
+            client = genai.Client(api_key=gemini_key)
+            try:
+                res = client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
+            except Exception:
+                res = client.models.generate_content(model='gemini-1.5-flash', contents=prompt)
+            raw_response = res.text
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Lỗi từ Gemini API: {str(e)}")
+
+    cleaned_json = raw_response.strip()
+    if cleaned_json.startswith("```json"):
+        cleaned_json = cleaned_json[7:]
+    if cleaned_json.startswith("```"):
+        cleaned_json = cleaned_json[3:]
+    if cleaned_json.endswith("```"):
+        cleaned_json = cleaned_json[:-3]
+    cleaned_json = cleaned_json.strip()
+
+    try:
+        quiz_data = json.loads(cleaned_json)
+        return {"questions": quiz_data}
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Không thể parse JSON câu hỏi từ phản hồi AI. Output: {raw_response[:200]}"
+        )
