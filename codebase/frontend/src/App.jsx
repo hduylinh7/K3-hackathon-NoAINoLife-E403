@@ -156,7 +156,9 @@ function App() {
 
   // Quiz State
   const [showQuizModal, setShowQuizModal] = useState(false);
-  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
+  const [quizStep, setQuizStep] = useState('config'); // 'config', 'loading', 'questions'
+  const [numQuestions, setNumQuestions] = useState(5);
+  const [difficulty, setDifficulty] = useState('Trung bình');
   const [quizQuestions, setQuizQuestions] = useState([]);
   const [userAnswers, setUserAnswers] = useState({});
 
@@ -380,16 +382,22 @@ function App() {
     }
   };
 
-  // Quiz Generation Handler
-  const handleGenerateQuiz = async (numQ = 3) => {
+  // Open Quiz Modal Configuration
+  const handleOpenQuizConfig = () => {
     if (!extractedPagesText.length && !fullText) {
       alert('Vui lòng upload slide PDF trước khi tạo Quiz.');
       return;
     }
-
-    const slideContent = extractedPagesText[currentPage - 1] || fullText;
-    setIsGeneratingQuiz(true);
+    setQuizStep('config');
     setShowQuizModal(true);
+    setUserAnswers({});
+    setQuizQuestions([]);
+  };
+
+  // Quiz Generation Handler
+  const handleGenerateQuiz = async () => {
+    const slideContent = extractedPagesText[currentPage - 1] || fullText;
+    setQuizStep('loading');
     setUserAnswers({});
     setQuizQuestions([]);
 
@@ -399,7 +407,8 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           slide_text: `[Nội dung slide Trang ${currentPage}/${totalPages}]:\n${slideContent}\n\n[Tài liệu bài giảng tổng quan]:\n${fullText}`,
-          num_questions: numQ,
+          num_questions: numQuestions,
+          difficulty: difficulty,
         }),
       });
 
@@ -408,10 +417,10 @@ function App() {
         throw new Error(data.detail || 'Lỗi tạo Quiz');
       }
       setQuizQuestions(data.questions || []);
+      setQuizStep('questions');
     } catch (err) {
       alert('Lỗi tạo Quiz: ' + err.message);
-    } finally {
-      setIsGeneratingQuiz(false);
+      setQuizStep('config');
     }
   };
 
@@ -420,6 +429,19 @@ function App() {
       ...prev,
       [qIdx]: optIdx,
     }));
+  };
+
+  // Calculate score rating
+  const getScoreRating = (correctCount, totalCount) => {
+    if (totalCount === 0) return { percent: 0, text: '' };
+    const pct = Math.round((correctCount / totalCount) * 100);
+    let ratingText = '';
+    if (pct === 100) ratingText = 'Xuất sắc! Bạn đã nắm vững 100% nội dung bài học.';
+    else if (pct >= 80) ratingText = 'Giỏi! Bạn hiểu rất tốt nội dung bài giảng.';
+    else if (pct >= 50) ratingText = 'Đạt! Bạn cần đọc lại thêm một số đoạn kiến thức.';
+    else ratingText = 'Cần cố gắng! Hãy xem lại tài liệu slide bài giảng.';
+
+    return { percent: pct, text: ratingText };
   };
 
   return (
@@ -435,19 +457,19 @@ function App() {
       {/* 1. Sidebar Trái */}
       <div className="sidebar">
         <div className="sidebar-header">
-          <span className="icon">📚</span> Học liệu môn học
+          Học liệu môn học
           <div className="sub-text">Chương, slide và tài liệu đã upload</div>
         </div>
 
         <div className="upload-section">
           <button className="upload-btn" onClick={() => fileInputRef.current.click()} disabled={isUploading}>
-            {isUploading ? '⏳ Đang tải PDF...' : '➕ Upload Slide PDF (.pdf)'}
+            {isUploading ? 'Đang tải PDF...' : 'Upload Slide PDF (.pdf)'}
           </button>
         </div>
 
         <div className="module-list">
           <div className="module-item active-module">
-            <div className="module-title">▼ Slide đã tải lên ({files.length})</div>
+            <div className="module-title">Slide đã tải lên ({files.length})</div>
             <div className="file-list">
               {files.length === 0 ? (
                 <div className="empty-files">Chưa có tài liệu nào. Bấm nút Upload ở trên.</div>
@@ -459,7 +481,7 @@ function App() {
                     onClick={() => handleSelectFile(file.id)}
                     title={file.name}
                   >
-                    <span className="icon">📄</span> {file.name}
+                    {file.name}
                   </div>
                 ))
               )}
@@ -476,40 +498,40 @@ function App() {
               className={`tool-btn ${activeTool === 'read' ? 'active' : ''}`}
               onClick={() => setActiveTool('read')}
             >
-              📖 Đọc
+              Đọc
             </button>
             <button
               className={`tool-btn ${activeTool === 'pen' ? 'active' : ''}`}
               onClick={() => setActiveTool('pen')}
             >
-              ✏️ Bút vẽ
+              Bút vẽ
             </button>
             <button
               className={`tool-btn ${activeTool === 'highlight' ? 'active' : ''}`}
               onClick={() => setActiveTool('highlight')}
             >
-              🖍️ Highlight
+              Highlight
             </button>
             <button
               className="tool-btn quiz-btn"
-              onClick={() => handleGenerateQuiz(3)}
-              disabled={isUploading || isGeneratingQuiz}
+              onClick={handleOpenQuizConfig}
+              disabled={isUploading}
               title="Tự động tạo bộ câu hỏi trắc nghiệm từ slide"
             >
-              🎯 Tạo Quiz
+              Tạo Quiz
             </button>
           </div>
 
           {/* Navigation Controls */}
           <div className="pagination-controls">
             <button className="page-nav-btn" onClick={handlePrevPage} disabled={currentPage <= 1}>
-              ◄
+              Trước
             </button>
             <span className="page-indicator">
               Trang {totalPages > 0 ? currentPage : 0} / {totalPages}
             </span>
             <button className="page-nav-btn" onClick={handleNextPage} disabled={currentPage >= totalPages || totalPages === 0}>
-              ►
+              Sau
             </button>
           </div>
 
@@ -526,7 +548,7 @@ function App() {
           {isUploading ? (
             <div className="loading-overlay">
               <div className="spinner"></div>
-              <p>⏳ Đang tải và khởi tạo slide PDF gốc, vui lòng chờ...</p>
+              <p>Đang tải và khởi tạo slide PDF gốc, vui lòng chờ...</p>
             </div>
           ) : (
             <div
@@ -553,7 +575,7 @@ function App() {
                 </div>
               ) : (
                 <div className="placeholder-card">
-                  📄 Bấm nút <strong>"Upload Slide PDF"</strong> ở thanh bên trái để xem slide gốc.
+                  Bấm nút <strong>"Upload Slide PDF"</strong> ở thanh bên trái để xem slide gốc.
                 </div>
               )}
             </div>
@@ -569,7 +591,7 @@ function App() {
                 onClick={() => setHighlightedText('')}
                 title="Xóa bôi đen"
               >
-                ✕ Xóa bôi đen
+                Xóa bôi đen
               </button>
             </div>
           )}
@@ -580,7 +602,6 @@ function App() {
       <div className="tutor-panel">
         <div className="tutor-header">
           <div className="tutor-title">
-            <span className="icon">🤖</span>
             <div>
               <strong>VLearn Tutor</strong>
               <div className="tutor-subtitle">Trợ lý học theo ngữ cảnh</div>
@@ -616,7 +637,7 @@ function App() {
             placeholder="Nhập câu hỏi hoặc bôi đen tài liệu..."
           />
           <button type="submit" disabled={isLoading || isUploading}>
-            ➤
+            Gửi
           </button>
         </form>
       </div>
@@ -627,75 +648,127 @@ function App() {
           <div className="quiz-modal-container" onClick={(e) => e.stopPropagation()}>
             <div className="quiz-modal-header">
               <div className="quiz-title">
-                <span className="icon">🎯</span>
                 <div>
                   <strong>Quiz Trắc Nghiệm Bài Học</strong>
-                  <div className="quiz-subtext">Sinh tự động bởi AI dựa trên kiến thức Slide Trang {currentPage}</div>
+                  <div className="quiz-subtext">Sinh tự động bởi AI từ Trang {currentPage}</div>
                 </div>
               </div>
-              <button className="close-modal-btn" onClick={() => setShowQuizModal(false)}>✕</button>
+              <button className="close-modal-btn" onClick={() => setShowQuizModal(false)}>Đóng</button>
             </div>
 
             <div className="quiz-modal-body">
-              {isGeneratingQuiz ? (
+              {quizStep === 'config' && (
+                <div className="quiz-config-panel">
+                  <h3>Tùy chọn cấu hình bài Quiz</h3>
+                  <p className="config-desc">Chọn mức độ khó và số lượng câu hỏi bạn muốn AI tự động tạo từ slide bài giảng:</p>
+
+                  <div className="config-group">
+                    <label className="config-label">Mức độ khó:</label>
+                    <div className="option-button-group">
+                      {['Dễ', 'Trung bình', 'Khó', 'Rất khó'].map((d) => (
+                        <button
+                          key={d}
+                          className={`config-btn ${difficulty === d ? 'active' : ''}`}
+                          onClick={() => setDifficulty(d)}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="config-group">
+                    <label className="config-label">Số lượng câu hỏi:</label>
+                    <div className="option-button-group">
+                      {[3, 5, 10].map((n) => (
+                        <button
+                          key={n}
+                          className={`config-btn ${numQuestions === n ? 'active' : ''}`}
+                          onClick={() => setNumQuestions(n)}
+                        >
+                          {n} câu
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button className="btn-start-quiz" onClick={handleGenerateQuiz}>
+                    Bắt đầu tạo và làm Quiz
+                  </button>
+                </div>
+              )}
+
+              {quizStep === 'loading' && (
                 <div className="quiz-loading">
                   <div className="spinner"></div>
-                  <p>🤖 AI đang phân tích slide bài giảng và thiết kế bộ câu hỏi trắc nghiệm...</p>
+                  <p>AI đang phân tích slide bài giảng và thiết kế {numQuestions} câu hỏi mức độ "{difficulty}"...</p>
                 </div>
-              ) : quizQuestions.length === 0 ? (
-                <div className="empty-quiz">Chưa sinh được câu hỏi. Vui lòng bấm "Tạo bộ Quiz khác" để thử lại.</div>
-              ) : (
+              )}
+
+              {quizStep === 'questions' && (
                 <div className="quiz-questions-list">
-                  {quizQuestions.map((q, qIdx) => {
-                    const selectedOpt = userAnswers[qIdx];
-                    const isAnswered = selectedOpt !== undefined;
-                    const isCorrect = isAnswered && selectedOpt === q.correct_index;
+                  {quizQuestions.length === 0 ? (
+                    <div className="empty-quiz">Chưa sinh được câu hỏi. Vui lòng bấm thử lại.</div>
+                  ) : (
+                    quizQuestions.map((q, qIdx) => {
+                      const selectedOpt = userAnswers[qIdx];
+                      const isAnswered = selectedOpt !== undefined;
+                      const isCorrect = isAnswered && selectedOpt === q.correct_index;
 
-                    return (
-                      <div key={qIdx} className="quiz-card">
-                        <div className="quiz-question-text">
-                          <span className="q-number">Câu {qIdx + 1}:</span> {q.question}
-                        </div>
-
-                        <div className="quiz-options-grid">
-                          {q.options.map((opt, optIdx) => {
-                            let optClass = 'quiz-option';
-                            if (isAnswered) {
-                              if (optIdx === q.correct_index) {
-                                optClass += ' correct';
-                              } else if (optIdx === selectedOpt) {
-                                optClass += ' wrong';
-                              }
-                            }
-
-                            return (
-                              <button
-                                key={optIdx}
-                                className={optClass}
-                                onClick={() => handleSelectAnswer(qIdx, optIdx)}
-                              >
-                                <span className="opt-prefix">{String.fromCharCode(65 + optIdx)}.</span> {opt}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {isAnswered && (
-                          <div className={`quiz-explanation ${isCorrect ? 'exp-correct' : 'exp-wrong'}`}>
-                            <strong>{isCorrect ? '✅ Chính xác!' : '❌ Chưa chính xác.'}</strong> {q.explanation}
+                      return (
+                        <div key={qIdx} className="quiz-card">
+                          <div className="quiz-question-text">
+                            <span className="q-number">Câu {qIdx + 1}:</span> {q.question}
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
 
-                  {/* Score summary banner when all answered */}
+                          <div className="quiz-options-grid">
+                            {q.options.map((opt, optIdx) => {
+                              let optClass = 'quiz-option';
+                              if (isAnswered) {
+                                if (optIdx === q.correct_index) {
+                                  optClass += ' correct';
+                                } else if (optIdx === selectedOpt) {
+                                  optClass += ' wrong';
+                                }
+                              }
+
+                              return (
+                                <button
+                                  key={optIdx}
+                                  className={optClass}
+                                  onClick={() => handleSelectAnswer(qIdx, optIdx)}
+                                >
+                                  <span className="opt-prefix">{String.fromCharCode(65 + optIdx)}.</span> {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {isAnswered && (
+                            <div className={`quiz-explanation ${isCorrect ? 'exp-correct' : 'exp-wrong'}`}>
+                              <strong>{isCorrect ? 'Chính xác!' : 'Chưa chính xác.'}</strong> {q.explanation}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+
+                  {/* Score breakdown & rating banner */}
                   {Object.keys(userAnswers).length === quizQuestions.length && quizQuestions.length > 0 && (
-                    <div className="quiz-score-banner">
-                      🏆 Bạn đã hoàn thành Quiz! Kết quả: {' '}
-                      <strong>
-                        {quizQuestions.filter((q, idx) => userAnswers[idx] === q.correct_index).length} / {quizQuestions.length}
-                      </strong> câu đúng.
+                    <div className="quiz-score-card">
+                      <div className="score-title">BẢNG KẾT QUẢ VÀ CHẤM ĐIỂM</div>
+                      {(() => {
+                        const correctCount = quizQuestions.filter((q, idx) => userAnswers[idx] === q.correct_index).length;
+                        const rating = getScoreRating(correctCount, quizQuestions.length);
+                        return (
+                          <div className="score-details">
+                            <div className="score-big">{rating.percent}%</div>
+                            <div className="score-count">Số câu đúng: {correctCount} / {quizQuestions.length} câu</div>
+                            <div className="score-rating-text">{rating.text}</div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>
@@ -703,12 +776,20 @@ function App() {
             </div>
 
             <div className="quiz-modal-footer">
-              <button className="btn-secondary" onClick={() => handleGenerateQuiz(3)} disabled={isGeneratingQuiz}>
-                🔄 Tạo bộ Quiz mới
-              </button>
-              <button className="btn-primary" onClick={() => setShowQuizModal(false)}>
-                Đóng
-              </button>
+              {quizStep === 'questions' ? (
+                <>
+                  <button className="btn-secondary" onClick={() => setQuizStep('config')}>
+                    Đổi cấu hình Quiz
+                  </button>
+                  <button className="btn-primary" onClick={handleGenerateQuiz}>
+                    Tạo lại bộ Quiz mới
+                  </button>
+                </>
+              ) : (
+                <button className="btn-secondary" onClick={() => setShowQuizModal(false)}>
+                  Hủy
+                </button>
+              )}
             </div>
           </div>
         </div>

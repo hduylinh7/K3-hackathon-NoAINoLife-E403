@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from typing import Optional
 import os
 import json
+import re
 import requests
 from dotenv import load_dotenv
 from google import genai
@@ -27,9 +28,44 @@ class ChatRequest(BaseModel):
 
 class QuizRequest(BaseModel):
     slide_text: str
-    num_questions: Optional[int] = 3
+    num_questions: Optional[int] = 5
+    difficulty: Optional[str] = "Trung bình"
 
-def call_openrouter(openrouter_key: str, prompt: str):
+def robust_json_parse(raw_text: str):
+    cleaned = raw_text.strip()
+    # Strip markdown codeblock if present
+    cleaned = re.sub(r"^```[a-zA-Z]*\s*", "", cleaned)
+    cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+
+    # Extract JSON array from first '[' to last ']'
+    match = re.search(r"\[.*\]", cleaned, re.DOTALL)
+    target = match.group(0) if match else cleaned
+
+    try:
+        return json.loads(target)
+    except Exception:
+        # Attempt recovery for slightly truncated LLM response
+        incomplete = target.rstrip()
+        if incomplete.endswith(","):
+            incomplete = incomplete[:-1]
+
+        for suffix in ["]", "}]", '"}]', '"}]}', '"]}]']:
+            try:
+                return json.loads(incomplete + suffix)
+            except Exception:
+                continue
+
+        # Extract all fully formed JSON object blocks
+        objects = re.findall(r'\{\s*"id".*?\}', target, re.DOTALL)
+        if objects:
+            try:
+                return json.loads("[" + ",".join(objects) + "]")
+            except Exception:
+                pass
+
+        raise
+
+def call_openrouter(openrouter_key: str, prompt: str, max_tokens: int = 3500):
     env_model = os.getenv("OPENROUTER_MODEL", "").strip()
     if not env_model or env_model.startswith("sk-or-v1-") or env_model == "google/gemini-2.0-flash-001" or env_model == "google/gemini-2.0-flash-exp:free":
         env_model = "meta-llama/llama-3.3-70b-instruct:free"
@@ -63,10 +99,12 @@ def call_openrouter(openrouter_key: str, prompt: str):
             "model": model,
             "messages": [
                 {"role": "user", "content": prompt}
-            ]
+            ],
+            "max_tokens": max_tokens,
+            "temperature": 0.2
         }
         try:
-            res = requests.post("https://openrouter.ai/api/v1/chat/completions", headers=headers, json=payload, timeout=60)
+            res = requests.post("https://openrouter.ai/api/v1/chat/completions", headers=headers, json=payload, timeout=90)
             data = res.json()
             if res.status_code == 200 and "choices" in data and len(data["choices"]) > 0:
                 return data["choices"][0]["message"]["content"]
@@ -99,7 +137,7 @@ Bạn là AI Tutor của hệ thống VLearn.
 Học viên đang xem một tài liệu bài giảng.
 
 NỘI DUNG TÀI LIỆU BÀI HỌC:
-{request.slide_text}
+{request.slide_text[:4000]}
 
 ĐOẠN VĂN BẢN HỌC VIÊN ĐÃ BÔI ĐEN (NGỮ CẢNH ƯU TIÊN):
 "{request.highlighted_text}"
@@ -115,7 +153,7 @@ YÊU CẦU TRẢ LỜI:
 
     if openrouter_key and openrouter_key.strip():
         try:
-            answer = call_openrouter(openrouter_key.strip(), prompt)
+            answer = call_openrouter(openrouter_key.strip(), prompt, max_tokens=2000)
             return {"answer": answer}
         except Exception as e:
             if not gemini_key or gemini_key == "your_api_key_here":
@@ -162,21 +200,24 @@ async def generate_quiz(request: QuizRequest):
             detail="Chưa cấu hình API Key hợp lệ trong file .env của Backend."
         )
 
-    num_q = request.num_questions or 3
+    num_q = request.num_questions or 5
+    difficulty = request.difficulty or "Trung bình"
+    slide_excerpt = request.slide_text[:3500] if len(request.slide_text) > 3500 else request.slide_text
+
     prompt = f"""
 Bạn là chuyên gia giáo dục tạo câu hỏi trắc nghiệm kiểm tra kiến thức cho học viên.
 Dựa vào NỘI DUNG BÀI GIẢNG dưới đây:
 
-{request.slide_text}
+{slide_excerpt}
 
-Hãy soạn chính xác {num_q} câu hỏi trắc nghiệm khách quan (multiple-choice quiz).
+Hãy soạn chính xác {num_q} câu hỏi trắc nghiệm khách quan ở MỨC ĐỘ KHÓ: "{difficulty}".
 YÊU CẦU BẮT BUỘC:
-- Trả về DẠNG MẢNG JSON THUẦN TÚY (JSON Array). KHÔNG chèn văn bản dẫn dắt hay Markdown codeblocks như ```json.
-- Mỗi phần tử trong mảng là một câu hỏi dạng JSON có đúng các trường sau:
+- Trả về DẠNG MẢNG JSON THUẦN TÚY (JSON Array). KHÔNG chèn bất kỳ văn bản mở đầu/kết luận hay Markdown codeblocks như ```json.
+- Mỗi câu hỏi là một JSON object với đúng các trường sau:
 [
   {{
     "id": 1,
-    "question": "Nội dung câu hỏi trắc nghiệm?",
+    "question": "Nội dung câu hỏi ngắn gọn?",
     "options": [
       "Đáp án A",
       "Đáp án B",
@@ -184,7 +225,7 @@ YÊU CẦU BẮT BUỘC:
       "Đáp án D"
     ],
     "correct_index": 0,
-    "explanation": "Giải thích chi tiết lý do vì sao đáp án đúng."
+    "explanation": "Giải thích ngắn gọn lý do vì sao đáp án đúng."
   }}
 ]
     """
@@ -192,7 +233,7 @@ YÊU CẦU BẮT BUỘC:
     raw_response = ""
     if openrouter_key and openrouter_key.strip():
         try:
-            raw_response = call_openrouter(openrouter_key.strip(), prompt)
+            raw_response = call_openrouter(openrouter_key.strip(), prompt, max_tokens=3500)
         except Exception as e:
             if not gemini_key or gemini_key == "your_api_key_here":
                 raise HTTPException(status_code=500, detail=f"Lỗi từ OpenRouter: {str(e)}")
@@ -208,20 +249,11 @@ YÊU CẦU BẮT BUỘC:
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Lỗi từ Gemini API: {str(e)}")
 
-    cleaned_json = raw_response.strip()
-    if cleaned_json.startswith("```json"):
-        cleaned_json = cleaned_json[7:]
-    if cleaned_json.startswith("```"):
-        cleaned_json = cleaned_json[3:]
-    if cleaned_json.endswith("```"):
-        cleaned_json = cleaned_json[:-3]
-    cleaned_json = cleaned_json.strip()
-
     try:
-        quiz_data = json.loads(cleaned_json)
+        quiz_data = robust_json_parse(raw_response)
         return {"questions": quiz_data}
-    except Exception:
+    except Exception as parse_err:
         raise HTTPException(
             status_code=500,
-            detail=f"Không thể parse JSON câu hỏi từ phản hồi AI. Output: {raw_response[:200]}"
+            detail=f"Lỗi parse JSON câu hỏi từ AI ({str(parse_err)}). Output: {raw_response[:250]}"
         )
