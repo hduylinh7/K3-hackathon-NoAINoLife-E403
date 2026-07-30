@@ -1,0 +1,22 @@
+{
+  "exported_at": "2026-07-30T08:22:41.845025+00:00",
+  "source_trace_file": "ai_trace.jsonl",
+  "selection_index": -1,
+  "trace": {
+    "timestamp": "2026-07-30T08:22:39.160706+00:00",
+    "provider": "gemini",
+    "model": "gemini-2.5-flash",
+    "mode": "real",
+    "document_hash": "918ca93fe66df2a37f2e5e23ddd358ffc5aa1d8b09d340ec0da82e852b77c6b4",
+    "page_number": 2,
+    "question": "Đường màu xanh là mô hình nào?",
+    "latency_ms": 4901,
+    "response": {
+      "raw_text": ""
+    },
+    "schema_valid": false,
+    "error": "ClientError: 400 INVALID_ARGUMENT. {'error': {'code': 400, 'message': 'Invalid JSON payload received. Unknown name \"additional_properties\" at \\'generation_config.response_schema\\': Cannot find field.\\nInvalid JSON payload received. Unknown name \"additional_properties\" at \\'generation_config.response_schema.properties[1].value.items\\': Cannot find field.', 'status': 'INVALID_ARGUMENT', 'details': [{'@type': 'type.googleapis.com/google.rpc.BadRequest', 'fieldViolations': [{'field': 'generation_config.response_schema', 'description': 'Invalid JSON payload received. Unknown name \"additional_properties\" at \\'generation_config.response_schema\\': Cannot find field.'}, {'field': 'generation_config.response_schema.properties[1].value.items', 'description': 'Invalid JSON payload received. Unknown name \"additional_properties\" at \\'generation_config.response_schema.properties[1].value.items\\': Cannot find field.'}]}]}}",
+    "attempt": 1,
+    "data_classification": "synthetic_demo"
+  }
+}

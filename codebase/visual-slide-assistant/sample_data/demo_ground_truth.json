@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "data_classification": "synthetic_demo",
+  "description": "Eval-only source of truth for the generated demo deck. The main application does not read this file.",
+  "pages": [
+    {
+      "page": 1,
+      "title": "Grounding starts with the current page",
+      "main_content": "A page-scoped tutor needs page context, visible evidence, and explicit uncertainty.",
+      "source_data": {
+        "bullets": [
+          {
+            "heading": "Know the page",
+            "detail": "Use the learner's current page unless a valid page number is explicit."
+          },
+          {
+            "heading": "Use two signals",
+            "detail": "Analyze the rendered page image together with embedded page text."
+          },
+          {
+            "heading": "Expose uncertainty",
+            "detail": "Separate observations from interpretations and show limitations."
+          }
+        ]
+      },
+      "expected_insights": [
+        "The slide presents three requirements for grounded page analysis.",
+        "The scope is one page and one question at a time."
+      ],
+      "intentional_limitations": [
+        "No chart or numeric comparison is present on this page."
+      ]
+    },
+    {
+      "page": 2,
+      "title": "Accuracy rises with more training examples",
+      "main_content": "Both synthetic models improve as training examples increase; Model B overtakes Model A after 200 examples and finishes higher.",
+      "source_data": {
+        "training_examples": [100, 200, 300, 400, 500],
+        "model_a_accuracy": [62, 68, 73, 77, 80],
+        "model_b_accuracy": [58, 66, 75, 84, 91],
+        "legend": {
+          "blue": "Model A",
+          "orange": "Model B"
+        },
+        "x_axis": "Training examples",
+        "y_axis": "Accuracy (%)"
+      },
+      "expected_insights": [
+        "Both lines trend upward.",
+        "Model A leads at 100 and 200 examples.",
+        "Model B is higher from 300 examples onward and grows faster in the later range."
+      ],
+      "intentional_limitations": []
+    },
+    {
+      "page": 3,
+      "title": "A grounded RAG answer follows five steps",
+      "main_content": "The process flows left to right from a learner query to an answer with citations.",
+      "source_data": {
+        "steps": [
+          {"name": "Query", "detail": "learner asks"},
+          {"name": "Retrieve", "detail": "find passages"},
+          {"name": "Rank", "detail": "select evidence"},
+          {"name": "Generate", "detail": "compose answer"},
+          {"name": "Cite", "detail": "show sources"}
+        ]
+      },
+      "expected_insights": [
+        "Retrieval and ranking occur before generation.",
+        "Citation is an explicit final step that keeps evidence attached to the answer."
+      ],
+      "intentional_limitations": [
+        "The diagram does not specify algorithms or infrastructure for each step."
+      ]
+    },
+    {
+      "page": 4,
+      "title": "Hybrid retrieval leads this synthetic benchmark",
+      "main_content": "Hybrid retrieval has the highest answer accuracy in the table and also the highest median latency.",
+      "source_data": {
+        "sample_size_queries": 500,
+        "rows": [
+          {
+            "strategy": "Keyword",
+            "answer_accuracy_pct": 72,
+            "median_latency_ms": 120
+          },
+          {
+            "strategy": "Dense",
+            "answer_accuracy_pct": 84,
+            "median_latency_ms": 210
+          },
+          {
+            "strategy": "Hybrid",
+            "answer_accuracy_pct": 89,
+            "median_latency_ms": 260
+          }
+        ]
+      },
+      "expected_insights": [
+        "Hybrid has the highest accuracy at 89%.",
+        "Keyword is fastest at 120 ms.",
+        "The table suggests an accuracy-latency trade-off in this synthetic benchmark."
+      ],
+      "intentional_limitations": [
+        "The table is synthetic and does not establish production performance.",
+        "No variability or statistical significance is shown."
+      ]
+    },
+    {
+      "page": 5,
+      "title": "Two panels answer different questions",
+      "main_content": "Panel A compares answer-quality scores across prompt variants; Panel B shows latency variation across test runs.",
+      "source_data": {
+        "quality_scores": [
+          {
+            "label": "Baseline",
+            "label_line_1": "Base",
+            "label_line_2": "line",
+            "score": 64
+          },
+          {
+            "label": "Grounded",
+            "label_line_1": "Ground",
+            "label_line_2": "ed",
+            "score": 82
+          },
+          {
+            "label": "Grounded + schema",
+            "label_line_1": "Grounded",
+            "label_line_2": "+ schema",
+            "score": 90
+          }
+        ],
+        "latency_ms": [1750, 2240, 1980, 2710, 1880]
+      },
+      "expected_insights": [
+        "The grounded plus schema variant has the highest quality score in Panel A.",
+        "Latency in Panel B fluctuates rather than moving monotonically.",
+        "A vague reference such as 'this' is ambiguous because the page has two distinct panels."
+      ],
+      "intentional_limitations": [
+        "The panels do not show confidence intervals.",
+        "The page does not establish a causal relationship between quality and latency."
+      ]
+    },
+    {
+      "page": 6,
+      "title": "Pilot trend - incomplete metadata",
+      "main_content": "Two unnamed lines are visible, but their identities and y-axis unit are intentionally missing.",
+      "source_data": {
+        "runs": [1, 2, 3, 4, 5],
+        "unnamed_series_1": [32, 44, 52, 64, 73],
+        "unnamed_series_2": [70, 65, 61, 55, 49],
+        "omitted_from_slide": [
+          "series names",
+          "legend",
+          "y-axis label and unit",
+          "numeric y-axis tick labels"
+        ]
+      },
+      "expected_insights": [
+        "One visible line rises while the other falls.",
+        "The series cannot be named and their units or exact values should not be asserted from the slide."
+      ],
+      "intentional_limitations": [
+        "Series names and legend are missing.",
+        "The y-axis label, unit, and numeric tick labels are missing."
+      ]
+    }
+  ]
+}
