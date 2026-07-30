@@ -40,7 +40,7 @@ function App() {
   const fileInputRef = useRef(null);
 
   // Refs
-  
+
 
   const loadPdfFromArrayBuffer = async (arrayBuffer, filename) => {
     try {
@@ -85,7 +85,7 @@ function App() {
         ];
       });
       setHighlightedText('');
-          } catch (err) {
+    } catch (err) {
       alert('Lỗi đọc file PDF: ' + err.message);
     } finally {
       setIsUploading(false);
@@ -130,25 +130,25 @@ function App() {
           ...prev.map((f) => ({ ...f, active: false })),
         ]);
         setHighlightedText('');
-                setIsUploading(false);
+        setIsUploading(false);
       };
       reader.readAsText(file);
     }
   };
 
-    const handleClearDrawings = () => setClearDrawingsTick(prev => prev + 1);
+  const handleClearDrawings = () => setClearDrawingsTick(prev => prev + 1);
 
   // Navigation
   const handlePrevPage = () => {
     if (currentPage > 1) {
       setCurrentPage((prev) => prev - 1);
-          }
+    }
   };
 
   const handleNextPage = () => {
     if (currentPage < totalPages) {
       setCurrentPage((prev) => prev + 1);
-          }
+    }
   };
 
   // Zooming
@@ -182,6 +182,13 @@ function App() {
     ]);
     setQuestion('');
     setIsLoading(true);
+
+    // Xóa bôi đen và nét vẽ sau khi gửi
+    setHighlightedText('');
+    if (window.getSelection) {
+      window.getSelection().removeAllRanges();
+    }
+    handleClearDrawings();
 
     try {
       const response = await fetch('http://localhost:8001/api/chat', {
