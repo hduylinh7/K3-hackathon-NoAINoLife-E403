@@ -1,18 +1,151 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import './App.css';
 
+// Component rendering a single PDF page inside continuous scroll view
+function PdfPageItem({
+  pageNum,
+  pdfDoc,
+  zoomScale,
+  activeTool,
+  onMouseUpSelection,
+  isDrawing,
+  setIsDrawing,
+}) {
+  const canvasRef = useRef(null);
+  const textLayerRef = useRef(null);
+  const drawingCanvasRef = useRef(null);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function renderPage() {
+      if (!pdfDoc) return;
+      try {
+        const page = await pdfDoc.getPage(pageNum);
+        const viewport = page.getViewport({ scale: zoomScale });
+
+        // 1. Render Visual PDF Page on Canvas
+        const canvas = canvasRef.current;
+        if (canvas) {
+          const ctx = canvas.getContext('2d');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          await page.render({ canvasContext: ctx, viewport }).promise;
+        }
+
+        // 2. Sync Drawing Canvas Size
+        const drawingCanvas = drawingCanvasRef.current;
+        if (drawingCanvas) {
+          drawingCanvas.width = viewport.width;
+          drawingCanvas.height = viewport.height;
+        }
+
+        // 3. Render Transparent Text Layer over Canvas for Selection
+        const textLayerDiv = textLayerRef.current;
+        if (textLayerDiv) {
+          textLayerDiv.innerHTML = '';
+          textLayerDiv.style.width = `${viewport.width}px`;
+          textLayerDiv.style.height = `${viewport.height}px`;
+
+          const textContent = await page.getTextContent();
+          if (isCancelled) return;
+
+          textContent.items.forEach((item) => {
+            if (!item.str.trim()) return;
+            const tx = window.pdfjsLib.Util.transform(viewport.transform, item.transform);
+            const fontSize = Math.sqrt(tx[0] * tx[0] + tx[1] * tx[1]);
+
+            const span = document.createElement('span');
+            span.textContent = item.str + ' ';
+            span.style.position = 'absolute';
+            span.style.left = `${tx[4]}px`;
+            span.style.top = `${tx[5] - fontSize}px`;
+            span.style.fontSize = `${fontSize}px`;
+            span.style.fontFamily = 'sans-serif';
+            span.style.color = 'transparent';
+            span.style.lineHeight = '1';
+            span.style.whiteSpace = 'pre';
+            span.style.transformOrigin = '0 0';
+            textLayerDiv.appendChild(span);
+          });
+        }
+      } catch (err) {
+        console.error(`Lỗi hiển thị trang ${pageNum}:`, err);
+      }
+    }
+
+    renderPage();
+    return () => {
+      isCancelled = true;
+    };
+  }, [pdfDoc, pageNum, zoomScale]);
+
+  // Drawing Handlers
+  const startDrawing = (e) => {
+    if (activeTool !== 'pen') return;
+    const canvas = drawingCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    ctx.beginPath();
+    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    setIsDrawing(true);
+  };
+
+  const draw = (e) => {
+    if (!isDrawing || activeTool !== 'pen') return;
+    const canvas = drawingCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+    ctx.stroke();
+  };
+
+  const stopDrawing = () => {
+    setIsDrawing(false);
+  };
+
+  return (
+    <div
+      id={`pdf-page-${pageNum}`}
+      className="pdf-page-container"
+      onMouseUp={onMouseUpSelection}
+    >
+      <div className="page-number-badge">Trang {pageNum}</div>
+      <canvas ref={canvasRef} className="pdf-render-canvas" />
+      <div
+        ref={textLayerRef}
+        className={`pdf-text-layer ${activeTool === 'highlight' ? 'highlight-active' : ''}`}
+      />
+      <canvas
+        ref={drawingCanvasRef}
+        className={`drawing-canvas ${activeTool === 'pen' ? 'pen-active' : ''}`}
+        onMouseDown={startDrawing}
+        onMouseMove={draw}
+        onMouseUp={stopDrawing}
+        onMouseLeave={stopDrawing}
+      />
+    </div>
+  );
+}
+
 function App() {
-  // PDF & Page States
+  // Active PDF & Document State
+  const [currentFileId, setCurrentFileId] = useState(null);
   const [pdfDoc, setPdfDoc] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [zoomScale, setZoomScale] = useState(1.0);
   const [isUploading, setIsUploading] = useState(false);
-  
-  // Internal Text Storage for AI (Not displayed on UI directly)
+
+  // Internal Text Storage for AI
   const [extractedPagesText, setExtractedPagesText] = useState([]);
   const [fullText, setFullText] = useState('');
-  
+
   // Highlight & Chat States
   const [highlightedText, setHighlightedText] = useState('');
   const [question, setQuestion] = useState('');
@@ -21,79 +154,14 @@ function App() {
   const [chatHistory, setChatHistory] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
 
+  // API Key Settings State
+  const [openrouterKey] = useState(() => localStorage.getItem('vlearn_openrouter_key') || '');
+  const [openrouterModel] = useState(() => localStorage.getItem('vlearn_openrouter_model') || 'google/gemini-2.0-flash-001');
+
   // Refs
-  const pdfCanvasRef = useRef(null);
-  const textLayerRef = useRef(null);
-  const drawingCanvasRef = useRef(null);
+  const viewportRef = useRef(null);
   const fileInputRef = useRef(null);
   const [isDrawing, setIsDrawing] = useState(false);
-
-  // Render Visual PDF Page on Canvas & Transparent Text Layer
-  const renderCurrentPage = useCallback(async () => {
-    if (!pdfDoc || currentPage < 1 || currentPage > totalPages) return;
-    
-    try {
-      const page = await pdfDoc.getPage(currentPage);
-      const viewport = page.getViewport({ scale: zoomScale });
-
-      // 1. Render Visual PDF Page on Canvas
-      const canvas = pdfCanvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-
-        const renderContext = {
-          canvasContext: ctx,
-          viewport: viewport,
-        };
-        await page.render(renderContext).promise;
-      }
-
-      // 2. Sync Drawing Canvas Size
-      const drawingCanvas = drawingCanvasRef.current;
-      if (drawingCanvas) {
-        drawingCanvas.width = viewport.width;
-        drawingCanvas.height = viewport.height;
-      }
-
-      // 3. Render Transparent Text Layer over Canvas for Selection
-      const textLayerDiv = textLayerRef.current;
-      if (textLayerDiv) {
-        textLayerDiv.innerHTML = '';
-        textLayerDiv.style.width = `${viewport.width}px`;
-        textLayerDiv.style.height = `${viewport.height}px`;
-
-        const textContent = await page.getTextContent();
-        
-        textContent.items.forEach((item) => {
-          if (!item.str.trim()) return;
-          const tx = window.pdfjsLib.Util.transform(viewport.transform, item.transform);
-          const fontSize = Math.sqrt(tx[0] * tx[0] + tx[1] * tx[1]);
-          
-          const span = document.createElement('span');
-          span.textContent = item.str + ' ';
-          span.style.position = 'absolute';
-          span.style.left = `${tx[4]}px`;
-          span.style.top = `${tx[5] - fontSize}px`;
-          span.style.fontSize = `${fontSize}px`;
-          span.style.fontFamily = 'sans-serif';
-          span.style.color = 'transparent';
-          span.style.lineHeight = '1';
-          span.style.whiteSpace = 'pre';
-          span.style.transformOrigin = '0 0';
-          textLayerDiv.appendChild(span);
-        });
-      }
-    } catch (err) {
-      console.error('Lỗi hiển thị trang PDF:', err);
-    }
-  }, [pdfDoc, currentPage, totalPages, zoomScale]);
-
-  // Re-render whenever page or zoom changes
-  useEffect(() => {
-    renderCurrentPage();
-  }, [renderCurrentPage]);
 
   // Handle PDF Upload
   const handleFileUpload = async (e) => {
@@ -114,11 +182,6 @@ function App() {
         const arrayBuffer = await file.arrayBuffer();
         const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
 
-        setPdfDoc(pdf);
-        setTotalPages(pdf.numPages);
-        setCurrentPage(1);
-
-        // Extract Text internally for RAG / AI (Not displayed on UI)
         const extractedTexts = [];
         let combinedText = '';
 
@@ -130,15 +193,24 @@ function App() {
           combinedText += `--- [Trang ${i}/${pdf.numPages}] ---\n${pageText}\n\n`;
         }
 
+        const newFileId = Date.now().toString() + Math.random().toString(36).substring(2, 5);
+        const newFileItem = {
+          id: newFileId,
+          name: file.name,
+          pdfDoc: pdf,
+          totalPages: pdf.numPages,
+          extractedPagesText: extractedTexts,
+          fullText: combinedText.trim(),
+        };
+
+        setFiles((prev) => [newFileItem, ...prev]);
+        setCurrentFileId(newFileId);
+        setPdfDoc(pdf);
+        setTotalPages(pdf.numPages);
+        setCurrentPage(1);
         setExtractedPagesText(extractedTexts);
         setFullText(combinedText.trim());
-
-        setFiles((prev) => [
-          { name: file.name, active: true },
-          ...prev.map((f) => ({ ...f, active: false })),
-        ]);
         setHighlightedText('');
-        clearDrawingCanvas();
       } catch (err) {
         alert('Lỗi đọc file PDF: ' + err.message);
       } finally {
@@ -149,83 +221,108 @@ function App() {
       const reader = new FileReader();
       reader.onload = (event) => {
         const text = event.target.result;
+        const newFileId = Date.now().toString() + Math.random().toString(36).substring(2, 5);
+        const newFileItem = {
+          id: newFileId,
+          name: file.name,
+          pdfDoc: null,
+          totalPages: 1,
+          extractedPagesText: [text],
+          fullText: text,
+        };
+
+        setFiles((prev) => [newFileItem, ...prev]);
+        setCurrentFileId(newFileId);
         setFullText(text);
         setExtractedPagesText([text]);
         setPdfDoc(null);
         setTotalPages(1);
         setCurrentPage(1);
-        setFiles((prev) => [
-          { name: file.name, active: true },
-          ...prev.map((f) => ({ ...f, active: false })),
-        ]);
         setHighlightedText('');
-        clearDrawingCanvas();
         setIsUploading(false);
       };
       reader.readAsText(file);
     }
   };
 
-  // Drawing Handlers
-  const startDrawing = (e) => {
-    if (activeTool !== 'pen') return;
-    const canvas = drawingCanvasRef.current;
-    const ctx = canvas.getContext('2d');
-    const rect = canvas.getBoundingClientRect();
-    ctx.beginPath();
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    setIsDrawing(true);
-  };
+  // Switch between uploaded files in left sidebar
+  const handleSelectFile = (fileId) => {
+    const targetFile = files.find((f) => f.id === fileId);
+    if (!targetFile) return;
 
-  const draw = (e) => {
-    if (!isDrawing || activeTool !== 'pen') return;
-    const canvas = drawingCanvasRef.current;
-    const ctx = canvas.getContext('2d');
-    const rect = canvas.getBoundingClientRect();
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
-    ctx.stroke();
-  };
+    setCurrentFileId(fileId);
+    setPdfDoc(targetFile.pdfDoc);
+    setTotalPages(targetFile.totalPages);
+    setExtractedPagesText(targetFile.extractedPagesText);
+    setFullText(targetFile.fullText);
+    setCurrentPage(1);
+    setHighlightedText('');
 
-  const stopDrawing = () => {
-    setIsDrawing(false);
-  };
-
-  const clearDrawingCanvas = () => {
-    const canvas = drawingCanvasRef.current;
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (viewportRef.current) {
+      viewportRef.current.scrollTop = 0;
     }
   };
 
-  // Navigation
-  const handlePrevPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage((prev) => prev - 1);
-      clearDrawingCanvas();
+  // Smooth scroll to target page
+  const scrollToPage = (pageNum) => {
+    if (pageNum < 1 || pageNum > totalPages) return;
+    setCurrentPage(pageNum);
+    const pageEl = document.getElementById(`pdf-page-${pageNum}`);
+    if (pageEl) {
+      pageEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  const handleNextPage = () => {
-    if (currentPage < totalPages) {
-      setCurrentPage((prev) => prev + 1);
-      clearDrawingCanvas();
-    }
-  };
+  const handlePrevPage = () => scrollToPage(currentPage - 1);
+  const handleNextPage = () => scrollToPage(currentPage + 1);
 
   // Zooming
   const handleZoomIn = () => setZoomScale((prev) => Math.min(prev + 0.2, 2.5));
   const handleZoomOut = () => setZoomScale((prev) => Math.max(prev - 0.2, 0.5));
   const handleZoomReset = () => setZoomScale(1.0);
 
-  // Capture selection from TextLayer
+  // Auto-update currentPage badge based on scrolling position inside viewport
+  const handleViewportScroll = () => {
+    if (!viewportRef.current || totalPages <= 1) return;
+
+    const viewportTop = viewportRef.current.scrollTop;
+    const viewportHeight = viewportRef.current.clientHeight;
+    const viewportMiddle = viewportTop + viewportHeight / 3;
+
+    for (let i = 1; i <= totalPages; i++) {
+      const pageEl = document.getElementById(`pdf-page-${i}`);
+      if (pageEl) {
+        const pageTop = pageEl.offsetTop - viewportRef.current.offsetTop;
+        const pageBottom = pageTop + pageEl.offsetHeight;
+
+        if (pageTop <= viewportMiddle && pageBottom >= viewportMiddle) {
+          setCurrentPage(i);
+          break;
+        }
+      }
+    }
+  };
+
+  // Capture selection from TextLayer, ignore selections from UI panels
   const handleMouseUpSelection = () => {
     const selection = window.getSelection();
-    if (selection && selection.toString().trim().length > 0) {
-      setHighlightedText(selection.toString().trim());
+    if (!selection) return;
+
+    const text = selection.toString().trim();
+    if (text.length > 0) {
+      const node = selection.anchorNode;
+      if (node) {
+        const parent = node.parentElement;
+        if (
+          parent &&
+          (parent.closest('.highlight-status-bar') ||
+            parent.closest('.tutor-panel') ||
+            parent.closest('.sidebar'))
+        ) {
+          return;
+        }
+      }
+      setHighlightedText(text);
     }
   };
 
@@ -235,6 +332,7 @@ function App() {
     if (!question.trim()) return;
 
     const currentPageText = extractedPagesText[currentPage - 1] || fullText || '';
+    const selectedText = highlightedText;
 
     const userMsg = question;
     setChatHistory((prev) => [
@@ -242,10 +340,12 @@ function App() {
       {
         role: 'user',
         content: userMsg,
-        context: highlightedText ? `Bôi đen: "${highlightedText}"` : `Slide Trang ${currentPage}`,
+        context: selectedText ? `Bôi đen: "${selectedText}"` : `Slide Trang ${currentPage}`,
       },
     ]);
+
     setQuestion('');
+    setHighlightedText(''); // Clear selection box after sending!
     setIsLoading(true);
 
     try {
@@ -254,8 +354,10 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           slide_text: `[Đang xem Trang ${currentPage}/${totalPages}]\n${currentPageText}\n\n[Toàn bộ bài giảng]:\n${fullText}`,
-          highlighted_text: highlightedText || 'Không có đoạn bôi đen',
+          highlighted_text: selectedText || 'Không có đoạn bôi đen',
           question: userMsg,
+          openrouter_key: openrouterKey.trim() || undefined,
+          openrouter_model: openrouterModel.trim() || undefined,
         }),
       });
 
@@ -301,8 +403,13 @@ function App() {
               {files.length === 0 ? (
                 <div className="empty-files">Chưa có tài liệu nào. Bấm nút Upload ở trên.</div>
               ) : (
-                files.map((file, idx) => (
-                  <div key={idx} className={`file-item ${file.active ? 'active-file' : ''}`}>
+                files.map((file) => (
+                  <div
+                    key={file.id}
+                    className={`file-item ${file.id === currentFileId ? 'active-file' : ''}`}
+                    onClick={() => handleSelectFile(file.id)}
+                    title={file.name}
+                  >
                     <span className="icon">📄</span> {file.name}
                   </div>
                 ))
@@ -312,7 +419,7 @@ function App() {
         </div>
       </div>
 
-      {/* 2. Giữa - Genuine PDF Viewer (Canvas + TextLayer) */}
+      {/* 2. Giữa - Genuine Continuous PDF Viewer */}
       <div className="document-viewer">
         <div className="toolbar">
           <div className="tool-group">
@@ -356,10 +463,6 @@ function App() {
             <button className="zoom-btn" onClick={handleZoomIn} title="Phóng to">+</button>
             <button className="zoom-btn reset" onClick={handleZoomReset} title="Về 100%">100%</button>
           </div>
-
-          {activeTool === 'pen' && (
-            <button className="clear-btn" onClick={clearDrawingCanvas}>Xóa nét vẽ</button>
-          )}
         </div>
 
         <div className="slide-container">
@@ -369,31 +472,24 @@ function App() {
               <p>⏳ Đang tải và khởi tạo slide PDF gốc, vui lòng chờ...</p>
             </div>
           ) : (
-            <div className="pdf-viewport-wrapper">
+            <div
+              ref={viewportRef}
+              className="pdf-viewport-wrapper"
+              onScroll={handleViewportScroll}
+            >
               {pdfDoc ? (
-                <div
-                  className="pdf-page-container"
-                  onMouseUp={handleMouseUpSelection}
-                >
-                  {/* Visual PDF Page Canvas */}
-                  <canvas ref={pdfCanvasRef} className="pdf-render-canvas" />
-
-                  {/* Transparent Text Layer over Canvas for Selection */}
-                  <div
-                    ref={textLayerRef}
-                    className={`pdf-text-layer ${activeTool === 'highlight' ? 'highlight-active' : ''}`}
+                Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                  <PdfPageItem
+                    key={`${currentFileId}-page-${pageNum}`}
+                    pageNum={pageNum}
+                    pdfDoc={pdfDoc}
+                    zoomScale={zoomScale}
+                    activeTool={activeTool}
+                    onMouseUpSelection={handleMouseUpSelection}
+                    isDrawing={isDrawing}
+                    setIsDrawing={setIsDrawing}
                   />
-
-                  {/* Drawing Pen Canvas */}
-                  <canvas
-                    ref={drawingCanvasRef}
-                    className={`drawing-canvas ${activeTool === 'pen' ? 'pen-active' : ''}`}
-                    onMouseDown={startDrawing}
-                    onMouseMove={draw}
-                    onMouseUp={stopDrawing}
-                    onMouseLeave={stopDrawing}
-                  />
-                </div>
+                ))
               ) : fullText ? (
                 <div className="text-file-fallback" onMouseUp={handleMouseUpSelection}>
                   <pre>{fullText}</pre>
@@ -406,13 +502,20 @@ function App() {
             </div>
           )}
 
-          <div className="highlight-status-bar">
-            {highlightedText ? (
-              <span><strong>Đang chọn ngữ cảnh (Bôi đen):</strong> "{highlightedText}"</span>
-            ) : (
-              <span>(Dùng chuột bôi đen trực tiếp trên slide PDF để chọn ngữ cảnh cho AI)</span>
-            )}
-          </div>
+          {highlightedText && (
+            <div className="highlight-status-bar">
+              <div className="highlight-text-content">
+                <strong>Đang chọn ngữ cảnh (Bôi đen):</strong> "{highlightedText}"
+              </div>
+              <button
+                className="clear-highlight-btn"
+                onClick={() => setHighlightedText('')}
+                title="Xóa bôi đen"
+              >
+                ✕ Xóa bôi đen
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

@@ -4,6 +4,9 @@ env/
 __pycache__/
 *.pyc
 .env
+*.env
+.env.*
+!.env.example
 
 # Node.js / Frontend
 node_modules/
