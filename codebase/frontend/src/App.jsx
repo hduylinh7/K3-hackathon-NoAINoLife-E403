@@ -3,6 +3,61 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import './App.css';
 
+const DEFAULT_PANEL_WIDTHS = { left: 260, right: 340 };
+const MIN_PANEL_WIDTHS = { left: 180, center: 360, right: 260 };
+const RESIZE_HANDLE_WIDTH = 10;
+const KEYBOARD_RESIZE_STEP = 16;
+
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+const getAvailablePanelWidth = (container) => {
+  if (!container) return 0;
+
+  const styles = window.getComputedStyle(container);
+  const horizontalPadding =
+    Number.parseFloat(styles.paddingLeft) + Number.parseFloat(styles.paddingRight);
+
+  return container.clientWidth - horizontalPadding - RESIZE_HANDLE_WIDTH * 2;
+};
+
+const fitPanelWidths = (widths, container) => {
+  const availableWidth = getAvailablePanelWidth(container);
+  const maxSidePanelsWidth = availableWidth - MIN_PANEL_WIDTHS.center;
+
+  if (
+    availableWidth <= 0 ||
+    maxSidePanelsWidth < MIN_PANEL_WIDTHS.left + MIN_PANEL_WIDTHS.right
+  ) {
+    return widths;
+  }
+
+  let left = Math.max(widths.left, MIN_PANEL_WIDTHS.left);
+  let right = Math.max(widths.right, MIN_PANEL_WIDTHS.right);
+  const overflow = left + right - maxSidePanelsWidth;
+
+  if (overflow <= 0) return { left, right };
+
+  const leftCapacity = left - MIN_PANEL_WIDTHS.left;
+  const rightCapacity = right - MIN_PANEL_WIDTHS.right;
+  const totalCapacity = leftCapacity + rightCapacity;
+
+  if (totalCapacity <= 0) return { left, right };
+
+  const leftReduction = Math.min(
+    leftCapacity,
+    overflow * (leftCapacity / totalCapacity),
+  );
+  left -= leftReduction;
+  right -= Math.min(rightCapacity, overflow - leftReduction);
+
+  return { left, right };
+};
+
+const getSavedPanelWidth = (key, fallback) => {
+  const savedWidth = Number.parseFloat(localStorage.getItem(key));
+  return Number.isFinite(savedWidth) && savedWidth > 0 ? savedWidth : fallback;
+};
+
 // Component rendering a single PDF page inside continuous scroll view
 function PdfPageItem({
   pageNum,
@@ -169,9 +224,144 @@ function App() {
   const [openrouterModel] = useState(() => localStorage.getItem('vlearn_openrouter_model') || 'google/gemini-2.0-flash-001');
 
   // Refs
+  const containerRef = useRef(null);
   const viewportRef = useRef(null);
   const fileInputRef = useRef(null);
+  const resizeStateRef = useRef(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [panelWidths, setPanelWidths] = useState(() => ({
+    left: getSavedPanelWidth('vlearn_left_panel_width', DEFAULT_PANEL_WIDTHS.left),
+    right: getSavedPanelWidth('vlearn_right_panel_width', DEFAULT_PANEL_WIDTHS.right),
+  }));
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+
+    const keepPanelsInViewport = () => {
+      setPanelWidths((currentWidths) => fitPanelWidths(currentWidths, container));
+    };
+
+    keepPanelsInViewport();
+    const resizeObserver = new ResizeObserver(keepPanelsInViewport);
+    resizeObserver.observe(container);
+
+    return () => {
+      resizeObserver.disconnect();
+      document.body.classList.remove('is-resizing-panels');
+    };
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('vlearn_left_panel_width', String(Math.round(panelWidths.left)));
+    localStorage.setItem('vlearn_right_panel_width', String(Math.round(panelWidths.right)));
+  }, [panelWidths]);
+
+  const resizePanel = (side, boundaryDelta, startingWidths) => {
+    const availableWidth = getAvailablePanelWidth(containerRef.current);
+    if (availableWidth <= 0) return;
+
+    setPanelWidths(() => {
+      if (side === 'left') {
+        const maxLeftWidth = Math.max(
+          MIN_PANEL_WIDTHS.left,
+          availableWidth - startingWidths.right - MIN_PANEL_WIDTHS.center,
+        );
+
+        return {
+          ...startingWidths,
+          left: clamp(
+            startingWidths.left + boundaryDelta,
+            MIN_PANEL_WIDTHS.left,
+            maxLeftWidth,
+          ),
+        };
+      }
+
+      const maxRightWidth = Math.max(
+        MIN_PANEL_WIDTHS.right,
+        availableWidth - startingWidths.left - MIN_PANEL_WIDTHS.center,
+      );
+
+      return {
+        ...startingWidths,
+        right: clamp(
+          startingWidths.right - boundaryDelta,
+          MIN_PANEL_WIDTHS.right,
+          maxRightWidth,
+        ),
+      };
+    });
+  };
+
+  const handleResizeStart = (event, side) => {
+    if (event.button !== 0) return;
+
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeStateRef.current = {
+      side,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startingWidths: panelWidths,
+    };
+    document.body.classList.add('is-resizing-panels');
+  };
+
+  const handleResizeMove = (event) => {
+    const resizeState = resizeStateRef.current;
+    if (!resizeState || resizeState.pointerId !== event.pointerId) return;
+
+    resizePanel(
+      resizeState.side,
+      event.clientX - resizeState.startX,
+      resizeState.startingWidths,
+    );
+  };
+
+  const handleResizeEnd = (event) => {
+    const resizeState = resizeStateRef.current;
+    if (!resizeState || resizeState.pointerId !== event.pointerId) return;
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    resizeStateRef.current = null;
+    document.body.classList.remove('is-resizing-panels');
+  };
+
+  const handleResizeKeyDown = (event, side) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+
+    event.preventDefault();
+    const boundaryDelta =
+      event.key === 'ArrowRight' ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP;
+    resizePanel(side, boundaryDelta, panelWidths);
+  };
+
+  const resetPanelWidth = (side) => {
+    const resetWidths = {
+      ...panelWidths,
+      [side]: DEFAULT_PANEL_WIDTHS[side],
+    };
+    setPanelWidths(fitPanelWidths(resetWidths, containerRef.current));
+  };
+
+  const getPanelMaxWidth = (side) => {
+    const availableWidth = getAvailablePanelWidth(containerRef.current);
+    const otherPanelWidth = side === 'left' ? panelWidths.right : panelWidths.left;
+    if (availableWidth <= 0) {
+      return Math.max(MIN_PANEL_WIDTHS[side], Math.round(panelWidths[side]));
+    }
+
+    return Math.round(
+      Math.max(
+        MIN_PANEL_WIDTHS[side],
+        availableWidth - otherPanelWidth - MIN_PANEL_WIDTHS.center,
+      ),
+    );
+  };
 
   // Handle PDF Upload
   const handleFileUpload = async (e) => {
@@ -447,7 +637,7 @@ function App() {
   };
 
   return (
-    <div className="vlearn-container">
+    <div className="vlearn-container" ref={containerRef}>
       <input
         type="file"
         ref={fileInputRef}
@@ -457,7 +647,7 @@ function App() {
       />
 
       {/* 1. Sidebar Trái */}
-      <div className="sidebar">
+      <div className="sidebar" style={{ width: `${panelWidths.left}px` }}>
         <div className="sidebar-header">
           Học liệu môn học
           <div className="sub-text">Chương, slide và tài liệu đã upload</div>
@@ -493,6 +683,25 @@ function App() {
       </div>
 
       {/* 2. Giữa - Genuine Continuous PDF Viewer */}
+      <div
+        className="resize-handle"
+        role="separator"
+        aria-label="Thay đổi kích thước khu vực học liệu"
+        aria-orientation="vertical"
+        aria-valuemin={MIN_PANEL_WIDTHS.left}
+        aria-valuemax={getPanelMaxWidth('left')}
+        aria-valuenow={Math.round(panelWidths.left)}
+        tabIndex={0}
+        title="Kéo để đổi kích thước · Nhấp đúp để đặt lại"
+        onPointerDown={(event) => handleResizeStart(event, 'left')}
+        onPointerMove={handleResizeMove}
+        onPointerUp={handleResizeEnd}
+        onPointerCancel={handleResizeEnd}
+        onLostPointerCapture={handleResizeEnd}
+        onKeyDown={(event) => handleResizeKeyDown(event, 'left')}
+        onDoubleClick={() => resetPanelWidth('left')}
+      />
+
       <div className="document-viewer">
         <div className="toolbar">
           <div className="tool-group">
@@ -601,7 +810,26 @@ function App() {
       </div>
 
       {/* 3. Phải - AI Tutor Chat */}
-      <div className="tutor-panel">
+      <div
+        className="resize-handle"
+        role="separator"
+        aria-label="Thay đổi kích thước khu vực trợ lý AI"
+        aria-orientation="vertical"
+        aria-valuemin={MIN_PANEL_WIDTHS.right}
+        aria-valuemax={getPanelMaxWidth('right')}
+        aria-valuenow={Math.round(panelWidths.right)}
+        tabIndex={0}
+        title="Kéo để đổi kích thước · Nhấp đúp để đặt lại"
+        onPointerDown={(event) => handleResizeStart(event, 'right')}
+        onPointerMove={handleResizeMove}
+        onPointerUp={handleResizeEnd}
+        onPointerCancel={handleResizeEnd}
+        onLostPointerCapture={handleResizeEnd}
+        onKeyDown={(event) => handleResizeKeyDown(event, 'right')}
+        onDoubleClick={() => resetPanelWidth('right')}
+      />
+
+      <div className="tutor-panel" style={{ width: `${panelWidths.right}px` }}>
         <div className="tutor-header">
           <div className="tutor-title">
             <div>

@@ -22,19 +22,69 @@ body {
   display: flex;
   height: 100vh;
   padding: 10px;
-  gap: 10px;
   box-sizing: border-box;
 }
 
 /* 1. Sidebar */
 .sidebar {
   width: 260px;
+  flex: 0 0 auto;
   background: var(--panel-bg);
   border-radius: 12px;
   border: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+}
+
+.resize-handle {
+  position: relative;
+  width: 10px;
+  flex: 0 0 10px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.resize-handle::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 44px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  opacity: 0.55;
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.15s ease,
+    background 0.15s ease,
+    height 0.15s ease;
+}
+
+.resize-handle:hover::before,
+.resize-handle:focus-visible::before,
+.is-resizing-panels .resize-handle::before {
+  height: 64px;
+  background: #3b82f6;
+  opacity: 1;
+}
+
+.resize-handle:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 4px 2px;
+  border: 2px solid #60a5fa;
+  border-radius: 6px;
+}
+
+.is-resizing-panels,
+.is-resizing-panels * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 
 .sidebar-header {
@@ -135,6 +185,7 @@ body {
 /* 2. Document Viewer */
 .document-viewer {
   flex: 1;
+  min-width: 0;
   background: var(--panel-bg);
   border-radius: 12px;
   border: 1px solid var(--border-color);
@@ -444,6 +495,7 @@ body {
 /* 3. Tutor Panel */
 .tutor-panel {
   width: 340px;
+  flex: 0 0 auto;
   background: var(--panel-bg);
   border-radius: 12px;
   border: 1px solid var(--border-color);
