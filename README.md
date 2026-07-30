@@ -1,9 +1,10 @@
-# Team: Tên Nhóm Của Bạn
+# Team: NoAINoLife
 
 Danh sách thành viên:
-- [Mã HV] - [Họ tên] (Phân công: Thuyết trình, viết Spec)
-- [Mã HV] - [Họ tên] (Phân công: Code Prototype)
-- [Mã HV] - [Họ tên] (Phân công: Chuẩn bị Data, Golden Set)
+- [2A202601159] - [Hoàng Duy Linh] (PM & Spec)
+- [2A202601395] - [Nguyễn Tuấn Anh] (Frontend Developer)
+- [Lê Tiến Minh] - [2A202601193] (AI & Backend Engineer)
+- [Nguyễn Phúc Huy Hoàng] - [2A202601951] (QA & Validation)
 
 ## Giới thiệu dự án
 Đề tài: AI Tutor chưa xử lý tốt các câu hỏi tổng hợp (Summary Across Multiple Slides)
