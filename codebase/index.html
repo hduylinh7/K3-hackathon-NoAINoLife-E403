@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VLearn AI Tutor - Smart Context Routing</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Document Panel -->
+        <div class="document-panel">
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-file-lines"></i> Day 04: Prompt Engineering & Tool Calling</h2>
+            </div>
+            <div class="document-content">
+                <h1>Bài 4: Kỹ thuật Prompt và Gọi Công cụ</h1>
+                <p>Trong bài học này, chúng ta sẽ tìm hiểu về cách thiết kế Prompt hiệu quả để tương tác với các Mô hình Ngôn ngữ Lớn (LLMs).</p>
+                
+                <h3>1. Function Calling là gì?</h3>
+                <p>Function calling (hay tool calling) là khả năng của LLM để sinh ra cấu trúc dữ liệu JSON khớp với một schema hàm được định nghĩa trước. Điều này cho phép ứng dụng của bạn gọi các API bên ngoài một cách linh hoạt.</p>
+                <p>Ví dụ: Khi người dùng hỏi "Thời tiết hôm nay thế nào?", model sẽ không cố đoán mà sẽ gọi hàm <code>get_weather()</code>.</p>
+                
+                <h3>2. Tham số Temperature</h3>
+                <p>Temperature kiểm soát tính ngẫu nhiên của model. Giá trị gần 0 cho kết quả ổn định, có thể dự đoán được. Giá trị gần 1 cho kết quả sáng tạo, ngẫu nhiên hơn.</p>
+                
+                <h3>3. Cấu trúc Prompt Hiệu Quả</h3>
+                <p>Một prompt tốt thường bao gồm: Ngữ cảnh (Context), Hướng dẫn (Instruction), Dữ liệu đầu vào (Input data), và Định dạng đầu ra (Output indicator).</p>
+                
+                <p class="fade-text">... (Nội dung toàn bộ transcript dài 20 trang)</p>
+            </div>
+        </div>
+
+        <!-- Chat Panel -->
+        <div class="chat-panel">
+            <div class="panel-header glass-header">
+                <h2><i class="fa-solid fa-robot"></i> AI Tutor</h2>
+                <div class="status-indicator">
+                    <span class="pulse"></span> Online
+                </div>
+            </div>
+            
+            <div class="chat-history" id="chat-history">
+                <div class="message ai-message">
+                    <div class="avatar"><i class="fa-solid fa-robot"></i></div>
+                    <div class="message-content">
+                        Chào bạn! Mình là AI Tutor. Mình đã nạp xong tài liệu "Day 04". Bạn cần hỏi chi tiết một khái niệm hay muốn mình tổng hợp lại kiến thức?
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-input-area">
+                <div class="quick-prompts">
+                    <button class="chip" onclick="setInput('Function calling là gì?')">Hỏi chi tiết</button>
+                    <button class="chip highlight" onclick="setInput('Tóm tắt bài hôm nay')">Hỏi tổng hợp</button>
+                </div>
+                <form id="chat-form" class="input-container">
+                    <input type="text" id="user-input" placeholder="Nhập câu hỏi của bạn..." autocomplete="off">
+                    <button type="submit" id="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
