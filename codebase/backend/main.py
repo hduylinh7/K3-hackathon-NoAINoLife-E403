@@ -149,6 +149,8 @@ YÊU CẦU TRẢ LỜI:
 1. Phân tích xem câu hỏi có liên quan đến đoạn bôi đen không.
 2. Nếu có, ưu tiên sử dụng thông tin trong đoạn bôi đen để trả lời thật chính xác và trích dẫn lại đoạn bôi đen.
 3. Nếu người dùng không bôi đen hoặc câu hỏi hỏi chung, hãy sử dụng toàn bộ nội dung bài học để trả lời.
+4. Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu và truyền cảm hứng. KHÔNG bịa đặt thông tin.
+5. QUAN TRỌNG: Hãy trình bày câu trả lời thật ĐẸP MẮT bằng Markdown. Sử dụng **in đậm** cho từ khóa, chia đoạn văn nhỏ dễ đọc, dùng danh sách (bullet points) khi cần liệt kê, và thêm 1-2 emoji (💡, 📌, ✅...) để tạo cảm giác thân thiện. Đừng trình bày thành một khối văn bản dài cục mịch.
     """
 
     if openrouter_key and openrouter_key.strip():

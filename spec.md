@@ -1,59 +1,64 @@
-# AI SPEC — Smart Context Routing (Highlight-Aware AI Tutor) · Nhóm [Điền Tên/Số] · Zone [Điền Zone]
+# AI SPEC — Smart Context Routing (Summary Across Multiple Slides) · Nhóm [Điền Tên/Số] · Zone [Điền Zone]
 
 Hướng: [x] A — VLearn  [ ] B — Trợ lý Học viên  [ ] C — Làn mở
 Loại: [x] Tối ưu tính năng có sẵn  [ ] Tính năng mới
 
 ## §1. User & Job
-- **Job executor + workflow**: Học viên đang học trực tiếp trên slide/tài liệu VLearn. Workflow: Đọc slide -> Thắc mắc một đoạn văn bản cụ thể -> Bôi đen đoạn đó -> Đặt câu hỏi cho AI Tutor.
-- **Core JTBD**: Hỏi và làm rõ trực tiếp nội dung một đoạn văn bản vừa bôi đen mà không muốn phải tự gõ/mô tả lại nội dung đó cho AI.
-- **Problem statement**: AI Tutor hiện tại đôi khi bỏ qua tín hiệu bôi đen của học viên, thực hiện retrieval sai đoạn hoặc trả lời "không tìm thấy", bắt học viên phải tự mô tả lại nội dung đã bôi đen làm gián đoạn quá trình học.
+- **Job executor + workflow**: Học viên đang trong quá trình ôn tập/cuối buổi học. Workflow: Xem lại video/slide -> Muốn hệ thống hóa kiến thức -> Mở khung chat AI Tutor để hỏi tổng hợp.
+- **Core JTBD**: Yêu cầu hệ thống tóm tắt hoặc tổng hợp kiến thức trải dài qua nhiều phần của một bài học để có cái nhìn bao quát.
+- **Problem statement**: AI Tutor hiện tại chỉ có khả năng tìm kiếm cục bộ (local search) qua Vector DB, dẫn đến việc khi nhận câu hỏi tổng hợp, AI thường trả lời thiếu ý hoặc từ chối trả lời vì "không tìm thấy nội dung tóm tắt sẵn".
 - **Evidence**:
-  - Khai thác từ dữ liệu quan sát và phản hồi của học viên trên VLearn.
-  - **Ví dụ nguyên văn**: Học viên bôi đen một thuật ngữ chuyên ngành trên slide và hỏi "cái này là gì?", AI trả lời "Chào bạn, hiện tại hệ thống chưa trích xuất được nội dung cụ thể... bạn có thể cho mình biết cụ thể hơn..." (AI bỏ qua tín hiệu bôi đen).
+  - Khai thác từ file `chat_history_anonymized_for_hackathon.csv` (Dòng 11375).
+  - **Ví dụ nguyên văn**: 
+    - *User*: "tóm gọn những nội dung quan trọng nhất trong day 04 này"
+    - *AI*: "Hiện tại dữ liệu bài giảng cho ngày 04 chưa có nội dung tóm tắt sẵn. Bạn có thể cho mình biết cụ thể hơn..." (AI từ chối trả lời và bắt ép user phải hỏi chi tiết).
 
 ## §2. Impact & quyết định chọn
 - **Bảng impact**:
-  | Ứng viên | Số người gặp | Tần suất | Tốn gì mỗi lần | Khả thi (1.5 days) | Chọn? |
-  |---|---|---|---|---|---|
-  | **1. Lỗi bỏ qua/retrieve sai đoạn bôi đen** | Rất nhiều | Liên tục khi đọc | Mất mạch học tập, ức chế | Rất cao | **CÓ** |
-  | 2. Hỏi giá khóa học (Logistics) | Ít | Thấp | Phiền TA | Cao | Không |
-  | 3. Lỗi câu hỏi tổng hợp | Nhiều | Trung bình | Tự đọc lại | Cao | Không |
-- **Ứng viên CHỌN + vì sao**: Chọn 1 vì đây là hành vi học tập tần suất cao nhất của học viên trên VLearn (bôi đen + hỏi), giải quyết được nỗi đau gián đoạn trải nghiệm học tập ngay lập tức.
+  | Ứng viên                        | Số người gặp       | Tần suất | Tốn gì mỗi lần          | Khả thi (1.5 days) | Chọn?  |
+  | ------------------------------- | ------------------ | -------- | ----------------------- | ------------------ | ------ |
+  | 1. Lỗi không đọc highlight      | Trung bình         | Vừa      | Mất mạch học tập        | Rất cao            | Không  |
+  | 2. Hỏi giá khóa học (Logistics) | Ít                 | Thấp     | Phiền TA                | Cao                | Không  |
+  | **3. Lỗi câu hỏi tổng hợp**     | Nhiều (lúc ôn tập) | Cao      | Ức chế, phải tự đọc lại | Rất cao            | **CÓ** |
+- **Ứng viên ĐÃ LOẠI + vì sao**: Loại ứng viên 1 (Lỗi highlight) vì khó tìm bằng chứng trong log text hiện tại. Loại ứng viên 2 vì AI Tutor học thuật không nên ôm đồm việc sale.
+- **Ứng viên CHỌN + vì sao**: Chọn 3 vì đây là điểm yếu cốt lõi của RAG, bằng chứng cực kỳ rõ ràng trong log, và giải pháp kỹ thuật (Intent Routing) rất thông minh, phù hợp với tiêu chí Hackathon.
 
 ## §3. Giải pháp tương tự đã nghiên cứu
-- **NotebookLM**: Flow: Cho phép highlight và hỏi trực tiếp trên tài liệu. Đáng học: Giữ nguyên ngữ cảnh bôi đen khi trả lời. Đáng né: Không tích hợp sẵn luồng học trực tuyến. Mình khác gì: Tự động inject ngữ cảnh bôi đen trực tiếp vào câu hỏi trên giao diện VLearn.
+- **NotebookLM**: Flow: Bỏ toàn bộ tài liệu vào và chat. Đáng học: Luôn có citation (trích dẫn) bên cạnh mỗi câu. Đáng né: Không có UI phù hợp cho lúc đang học bài (chỉ phù hợp lúc tự nghiên cứu độc lập). Mình khác gì: Tích hợp ngay vào UI học tập hiện tại (VLearn), tự động routing mà không cần người dùng tự phân loại.
 
 ## §4. Thiết kế
-- **Lát cắt MỘT CÂU**: Học viên bôi đen một đoạn văn bản trên slide và đặt câu hỏi -> AI nhận diện đoạn bôi đen là ngữ cảnh ưu tiên số 1 -> Trả lời chính xác có trích dẫn đúng đoạn bôi đen đó.
-- **Non-goals**: (1) Không làm tính năng OCR trên hình ảnh slide. (2) Không làm tính năng lưu lịch sử chat dài hạn. (3) Không thay đổi cơ sở dữ liệu khóa học.
-- **Mức prototype nhắm tới**: [ ] Sketch [ ] Mock [x] Working — Frontend React kết nối FastAPI Backend thật gọi Gemini API.
-- **Automation**: [x] conditional — Lý do theo cost-of-error: Sai số thấp, nếu AI chưa hiểu đúng đoạn bôi đen thì học viên có thể bôi lại hoặc gõ bổ sung câu hỏi.
+- **Lát cắt MỘT CÂU**: Nhận diện intent là câu hỏi tổng hợp -> Quyết định đổi chiến lược: Bỏ qua Vector DB, nhét Full Transcript vào Prompt -> Trả lời bao quát có kèm trích dẫn trang.
+- **Non-goals**: (1) Không sửa đổi Vector Database hiện tại của khoá học. (2) Không làm tính năng Voice/Audio. (3) Không làm tính năng lưu lịch sử chat dài hạn (chỉ tập trung vào 1 lượt hỏi-đáp).
+- **Mức prototype nhắm tới**: [ ] Sketch [x] Mock [x] Working — Giao diện Mock tĩnh (HTML/CSS), Logic phân luồng bằng AI thật (Python API).
+- **Automation**: [x] conditional — Lý do theo cost-of-error: Đa số case học viên hỏi là vô thưởng vô phạt, nếu AI phân loại nhầm giữa "Chi tiết" và "Tổng hợp" thì sai số cũng rất rẻ (người dùng tự gõ lại câu hỏi rõ hơn).
 - **§4b. Nguyên tắc đã áp dụng**:
-  | Nguyên tắc | Áp cụ thể vào đâu trong prototype |
-  |---|---|
-  | G1 - Rõ ràng hệ thống làm được gì | UI hiển thị thẻ `Ngữ cảnh: Bôi đen "..."` ngay trên tin nhắn người dùng. |
-  | G10 - Thu hẹp phạm vi | Nếu câu hỏi không liên quan đến đoạn bôi đen, AI sẽ báo và chuyển sang tìm toàn bài. |
-  | G11 - Giải thích vì sao | Trả lời trích dẫn chính xác nội dung đoạn bôi đen để chứng minh căn cứ. |
+  | Nguyên tắc                        | Áp cụ thể vào đâu trong prototype                                                                       |
+  | --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+  | G1 - Rõ ràng hệ thống làm được gì | UI hiển thị Badge: `[Global Query - Reading Full Document]` để user biết AI đang làm gì.                |
+  | G10 - Thu hẹp phạm vi             | Khi User hỏi một câu quá rộng (VD: Tóm tắt khoá học), AI sẽ từ chối và xin thu hẹp lại trong 1 bài học. |
+  | G11 - Giải thích vì sao           | Trả lời luôn kèm theo citation `[Trang X]` để học viên hiểu tại sao AI nói vậy.                         |
 
 ## §5. Kiểu lỗi — 4 lớp chỗ khó + kịch bản
-1. **Nguồn sự thật**: AI trả lời đoạn bôi đen bằng kiến thức sai hoặc không có trong bài. -> Solution: Prompt ép chặt "Ưu tiên giải thích từ chính đoạn bôi đen và tài liệu bài học".
-2. **Mơ hồ**: Học viên bôi đen quá ngắn (1 từ mơ hồ như "nó") và hỏi "cái này nghĩa là gì?". -> Solution: AI yêu cầu bôi đen cả câu hoặc tự động lấy 1-2 câu xung quanh làm ngữ cảnh.
-3. **Ngoài phạm vi**: Bôi đen một đoạn tiếng Anh và yêu cầu dịch thơ. -> Solution: Lịch sự từ chối và khuyên tập trung vào nội dung học thuật.
-4. **Đặc thù domain**: Sai thuật ngữ chuyên môn. -> Solution: Bắt buộc giữ nguyên từ khóa chuyên ngành trong câu trả lời.
+1. **Nguồn sự thật**: AI tự bịa (Hallucination) ý tóm tắt không có trong bài. -> Giải pháp: System prompt ép buộc "KHÔNG sử dụng kiến thức bên ngoài, chỉ tóm tắt từ tài liệu được cung cấp".
+2. **Mơ hồ**: Học viên gõ "Tóm tắt" nhưng không nói tóm tắt bài nào. -> Giải pháp: Tự động ngầm định lấy tài liệu của trang học hiện tại (Day 04).
+3. **Ngoài phạm vi**: Học viên yêu cầu AI "tóm tắt toàn bộ khóa học để đi thi luôn cho nhanh". -> Giải pháp: Xin lỗi và từ chối.
+4. **Đặc thù domain**: Sai một khái niệm kỹ thuật cốt lõi (VD: giải thích nhầm Function Calling). -> Giải pháp: Bắt buộc gắn thẻ Citation để học viên đối chiếu với nguồn gốc tài liệu.
 
 ## §6. Bốn đường đi của trải nghiệm
-- **Happy path**: Bôi đen đoạn "Function calling" -> Hỏi "Giải thích đoạn này" -> AI trả lời chính xác dựa trên đoạn bôi đen + trích dẫn.
-- **Low-confidence**: Bôi đen không rõ ràng -> AI thông báo và trả lời dựa trên toàn bộ slide.
-- **Failure**: Lỗi kết nối API -> Hệ thống hiện thông báo lỗi cụ thể để học viên thử lại.
+- **Happy path**: Gõ "Tóm tắt phần Function Calling" -> AI nhận diện Global -> Đọc full text -> Trả lời + 3 trích dẫn nguồn.
+- **Low-confidence**: Gõ lủng củng -> Nhận diện Local (default) -> Trả lời ngắn, nếu thiếu thông tin thì báo lỗi lịch sự.
+- **Failure**: Học viên đòi tóm tắt bài Day 05 (trong khi đang ở trang Day 04) -> AI báo chưa có dữ liệu.
 
 ## §7. Kiểm thử
-- **Chiều chất lượng**: Tỉ lệ AI sử dụng đúng đoạn bôi đen để trả lời (Target: >= 90%).
-- **Quality bar**: "Đạt khi >= 90% câu hỏi có bôi đen trả lời đúng trọng tâm đoạn bôi đen".
+- **Chiều chất lượng**: Tỉ lệ nhận diện đúng Intent (Tổng hợp vs Chi tiết); Độ bao phủ (Cover được bao nhiêu % ý chính so với đáp án mẫu của TA).
+- **Golden set**: (Sẽ điền 20 câu hỏi vào file `eval/golden-set.json` sau).
+- **Quality bar**: "Đạt khi ≥ 90% nhận diện đúng Intent, và ≥ 80% câu trả lời có chứa Citation đúng chỗ".
 
 ## §8. Phân công & kế hoạch
-- Team phân công: Code React/FastAPI & Viết Spec.
+- (Các bạn tự điền tên vào đây: Ai lo spec, ai làm prompt, ai code logic API, ai đứng nói demo).
+- **Willing users**: (Cần tìm 3 bạn lớp bên cạnh để nhờ test).
 
 ## §9. Changelog
-| Thời điểm | Đổi gì | Vì sao (trỏ về feedback/case nào) |
-|---|---|---|
-| Mới cập nhật | Chuyển Spec sang Highlight-Aware | Khớp với tính năng sản phẩm Working thực tế |
+| Thời điểm | Đổi gì                    | Vì sao (trỏ về feedback/case nào)               |
+| --------- | ------------------------- | ----------------------------------------------- |
+| Mới tạo   | Cấu trúc lại toàn bộ Spec | Theo hướng dẫn và bằng chứng tìm thấy trong CSV |

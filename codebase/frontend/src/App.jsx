@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import ReactMarkdown from 'react-markdown';
 import './App.css';
 
 // Component rendering a single PDF page inside continuous scroll view
@@ -10,6 +11,7 @@ function PdfPageItem({
   onMouseUpSelection,
   isDrawing,
   setIsDrawing,
+  clearDrawingsTrigger,
 }) {
   const canvasRef = useRef(null);
   const textLayerRef = useRef(null);
@@ -79,6 +81,17 @@ function PdfPageItem({
       isCancelled = true;
     };
   }, [pdfDoc, pageNum, zoomScale]);
+
+  // Handle Clear Drawings Trigger
+  useEffect(() => {
+    if (clearDrawingsTrigger > 0) {
+      const canvas = drawingCanvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+  }, [clearDrawingsTrigger]);
 
   // Drawing Handlers
   const startDrawing = (e) => {
@@ -170,6 +183,7 @@ function App() {
   const viewportRef = useRef(null);
   const fileInputRef = useRef(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [clearDrawingsTrigger, setClearDrawingsTrigger] = useState(0);
 
   // Handle PDF Upload
   const handleFileUpload = async (e) => {
@@ -513,6 +527,13 @@ function App() {
               Highlight
             </button>
             <button
+              className="tool-btn"
+              onClick={() => setClearDrawingsTrigger(prev => prev + 1)}
+              title="Xóa tất cả nét vẽ trên trang"
+            >
+              Xóa nét vẽ
+            </button>
+            <button
               className="tool-btn quiz-btn"
               onClick={handleOpenQuizConfig}
               disabled={isUploading}
@@ -567,6 +588,7 @@ function App() {
                     onMouseUpSelection={handleMouseUpSelection}
                     isDrawing={isDrawing}
                     setIsDrawing={setIsDrawing}
+                    clearDrawingsTrigger={clearDrawingsTrigger}
                   />
                 ))
               ) : fullText ? (
@@ -618,7 +640,9 @@ function App() {
                 {msg.role === 'user' && msg.context && (
                   <div className="msg-context">Ngữ cảnh: {msg.context}</div>
                 )}
-                <div className="msg-content">{msg.content}</div>
+                <div className="msg-content">
+                  <ReactMarkdown>{msg.content}</ReactMarkdown>
+                </div>
               </div>
             ))
           )}
