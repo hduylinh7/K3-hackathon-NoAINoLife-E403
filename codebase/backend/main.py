@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
 import os
+from concurrent.futures import ThreadPoolExecutor
 import json
 import re
 import requests
@@ -140,6 +141,57 @@ def call_openrouter(openrouter_key: str, prompt: str, max_tokens: int = 3500):
 
     raise Exception(f"OpenRouter Error: {last_error}")
 
+def summarize_chunk(chunk_text: str, gemini_key: str, openrouter_key: str) -> str:
+    prompt = f"""
+Hãy tóm tắt ngắn gọn các ý chính và thông tin quan trọng nhất của đoạn văn bản slide bài giảng dưới đây.
+Chỉ trả về các ý chính dưới dạng gạch đầu dòng, ngắn gọn, không chào hỏi, không tự giới thiệu.
+
+NỘI DUNG ĐOẠN SLIDE:
+{chunk_text}
+"""
+    try:
+        if openrouter_key and openrouter_key.strip():
+            try:
+                return call_openrouter(openrouter_key.strip(), prompt, max_tokens=1000)
+            except Exception:
+                if not gemini_key or gemini_key == "your_api_key_here":
+                    raise
+        if gemini_key and gemini_key != "your_api_key_here":
+            res = call_gemini(gemini_key, prompt)
+            return res.text
+    except Exception as e:
+        print(f"Error summarizing chunk: {e}")
+        return chunk_text[:500] + "..."
+    return ""
+
+def get_hierarchical_summary(text: str, gemini_key: str, openrouter_key: str, chunk_size: int = 4000) -> str:
+    chunks = []
+    start = 0
+    total_len = len(text)
+    while start < total_len:
+        end = min(start + chunk_size, total_len)
+        if end < total_len:
+            # Try to split at a clean boundary
+            idx = text.rfind('\n', start + chunk_size - 500, end)
+            if idx != -1 and idx > start:
+                end = idx + 1
+            else:
+                idx = text.rfind(' ', start + chunk_size - 200, end)
+                if idx != -1 and idx > start:
+                    end = idx + 1
+        chunks.append(text[start:end])
+        start = end
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = [
+            executor.submit(summarize_chunk, chunk, gemini_key, openrouter_key)
+            for chunk in chunks
+        ]
+        summaries = [f.result() for f in futures]
+    
+    combined = "\n\n".join(f"--- Phần tóm tắt {i+1} ---\n{s}" for i, s in enumerate(summaries) if s.strip())
+    return combined
+
 @app.post("/api/chat")
 async def chat(request: ChatRequest):
     load_dotenv(override=True)
@@ -157,12 +209,23 @@ async def chat(request: ChatRequest):
             detail="Chưa cấu hình GEMINI_API_KEY hoặc OPENROUTER_API_KEY trong file .env của Backend."
         )
 
+    slide_context = request.slide_text
+    if len(request.slide_text) > 6000:
+        if "\n\n[Toàn bộ bài giảng]:\n" in request.slide_text:
+            parts = request.slide_text.split("\n\n[Toàn bộ bài giảng]:\n", 1)
+            current_page_part = parts[0]
+            full_text_part = parts[1]
+            summary_part = get_hierarchical_summary(full_text_part, gemini_key or "", openrouter_key or "")
+            slide_context = f"{current_page_part}\n\n[Bản tóm tắt toàn bộ bài giảng]:\n{summary_part}"
+        else:
+            slide_context = get_hierarchical_summary(request.slide_text, gemini_key or "", openrouter_key or "")
+
     prompt = f"""
 Bạn là AI Tutor của hệ thống VLearn.
 Học viên đang xem một tài liệu bài giảng.
 
 NỘI DUNG TÀI LIỆU BÀI HỌC:
-{request.slide_text[:4000]}
+{slide_context}
 
 ĐOẠN VĂN BẢN HỌC VIÊN ĐÃ BÔI ĐEN (NGỮ CẢNH ƯU TIÊN):
 "{request.highlighted_text}"
@@ -225,13 +288,23 @@ async def generate_quiz(request: QuizRequest):
 
     num_q = request.num_questions or 5
     difficulty = request.difficulty or "Trung bình"
-    slide_excerpt = request.slide_text[:3500] if len(request.slide_text) > 3500 else request.slide_text
+    
+    slide_context = request.slide_text
+    if len(request.slide_text) > 6000:
+        if "\n\n[Tài liệu bài giảng tổng quan]:\n" in request.slide_text:
+            parts = request.slide_text.split("\n\n[Tài liệu bài giảng tổng quan]:\n", 1)
+            current_page_part = parts[0]
+            full_text_part = parts[1]
+            summary_part = get_hierarchical_summary(full_text_part, gemini_key or "", openrouter_key or "")
+            slide_context = f"{current_page_part}\n\n[Bản tóm tắt toàn bộ bài giảng]:\n{summary_part}"
+        else:
+            slide_context = get_hierarchical_summary(request.slide_text, gemini_key or "", openrouter_key or "")
 
     prompt = f"""
 Bạn là chuyên gia giáo dục tạo câu hỏi trắc nghiệm kiểm tra kiến thức cho học viên.
 Dựa vào NỘI DUNG BÀI GIẢNG dưới đây:
 
-{slide_excerpt}
+{slide_context}
 
 Hãy soạn chính xác {num_q} câu hỏi trắc nghiệm khách quan ở MỨC ĐỘ KHÓ: "{difficulty}".
 YÊU CẦU BẮT BUỘC:
