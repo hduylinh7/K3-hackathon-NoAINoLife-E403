@@ -89,10 +89,143 @@ Loại: [x] Tối ưu tính năng có sẵn  [ ] Tính năng mới
 ---
 
 ## §7. Kiểm thử & Quality Bar
-- **Quality Bar 1 (Grounding Precision):** 100% câu hỏi bôi đen được AI nhận diện và trích dẫn chuẩn xác đoạn ngữ cảnh đó.
-- **Quality Bar 2 (UI Responsiveness & Cleanliness):** Nét vẽ và bôi đen được tự động dọn dẹp 100% sau khi đặt câu hỏi.
-- **Quality Bar 3 (OpenRouter Reliability):** Tỷ lệ gọi API thành công qua OpenRouter Llama 3.3 70B đạt **200 OK**.
-- **Quality Bar 4 (Quiz Validity):** 100% bộ Quiz sinh ra có cấu trúc JSON chuẩn (chứa câu hỏi, 4 lựa chọn, chỉ số đáp án đúng và lời giải).
+
+Prototype chỉ được xem là đạt yêu cầu khi vượt qua toàn bộ các tiêu chí sau trên bộ kiểm thử tối thiểu **30 tình huống**, bao gồm:
+
+* Câu hỏi có bôi đen;
+* Câu hỏi không bôi đen;
+* Bôi đen nội dung trên nhiều trang;
+* Tạo Quiz;
+* Lỗi mạng;
+* Lỗi API.
+
+### Quality Bar 1 — Context Capture
+
+* Hệ thống phải lấy đúng nội dung văn bản mà học viên đã bôi đen trên PDF.
+* Tỷ lệ lấy đúng toàn bộ hoặc đúng phần nội dung có ý nghĩa phải đạt ít nhất **95%** trên bộ kiểm thử.
+* Ngữ cảnh bôi đen phải được gửi kèm số trang nguồn tương ứng.
+* Không được lấy nhầm nội dung từ trang khác khi người dùng chỉ bôi đen trên một trang.
+
+**Cách kiểm thử:** So sánh `selectedText` và số trang được gửi trong request với đoạn văn bản mà người kiểm thử đã chọn thủ công.
+
+---
+
+### Quality Bar 2 — Grounded Answer
+
+* Với câu hỏi có bôi đen, câu trả lời phải tập trung vào đoạn được chọn, không được thay thế bằng nội dung không liên quan từ toàn bộ tài liệu.
+* Ít nhất **90%** câu trả lời phải đúng trọng tâm theo đánh giá thủ công.
+* Ít nhất **90%** câu trả lời phải hiển thị đúng đoạn trích dẫn hoặc số trang chứa ngữ cảnh được sử dụng.
+* Khi tài liệu không chứa đủ thông tin, AI phải nói rõ giới hạn thay vì tự tạo thông tin.
+
+**Cách kiểm thử:** Chấm từng câu trả lời theo ba tiêu chí:
+
+1. Đúng ngữ cảnh;
+2. Đúng nội dung;
+3. Đúng nguồn trích dẫn.
+
+---
+
+### Quality Bar 3 — Context Routing
+
+* Khi có nội dung bôi đen, hệ thống phải ưu tiên nội dung đó làm ngữ cảnh chính.
+* Khi không có nội dung bôi đen, hệ thống phải sử dụng nội dung của trang học viên đang xem.
+* Chỉ sử dụng tìm kiếm trên toàn bộ tài liệu khi ngữ cảnh của trang hiện tại không đủ để trả lời.
+* Tỷ lệ định tuyến đúng luồng phải đạt ít nhất **95%** trên các tình huống kiểm thử.
+
+**Cách kiểm thử:** Kiểm tra request gửi đến backend và log loại ngữ cảnh được chọn:
+
+* `highlight`;
+* `current_page`;
+* `whole_document`.
+
+---
+
+### Quality Bar 4 — Quiz Validity
+
+* Ít nhất **95%** request tạo Quiz phải trả về đúng cấu trúc dữ liệu mà frontend có thể hiển thị.
+* Mỗi bộ Quiz phải có đúng **3 câu hỏi**.
+* Mỗi câu hỏi phải có:
+
+  * Nội dung câu hỏi;
+  * Đúng 4 lựa chọn A, B, C, D;
+  * Một và chỉ một đáp án đúng;
+  * Lời giải phù hợp với đáp án;
+  * Thông tin trang hoặc đoạn kiến thức được sử dụng.
+* Ít nhất **90%** câu hỏi phải có thể trả lời trực tiếp từ nội dung tài liệu và không chứa kiến thức bịa đặt.
+
+**Cách kiểm thử:** Kiểm tra bằng JSON Schema trước khi trả dữ liệu về frontend, kết hợp đánh giá thủ công nội dung câu hỏi.
+
+---
+
+### Quality Bar 5 — API Reliability & Fallback
+
+* Ít nhất **95%** request hợp lệ phải nhận được phản hồi thành công trong điều kiện mạng và API hoạt động bình thường.
+* Khi OpenRouter lỗi, timeout hoặc hết quota, hệ thống phải tự động chuyển sang Gemini.
+* Cơ chế fallback phải hoạt động thành công trong ít nhất **90%** tình huống lỗi được mô phỏng.
+* Không được hiển thị API key, stack trace hoặc thông tin kỹ thuật nhạy cảm cho người dùng.
+* Khi cả hai nhà cung cấp đều thất bại, giao diện phải hiển thị thông báo dễ hiểu và cho phép người dùng thử lại.
+
+**Cách kiểm thử:** Mô phỏng các lỗi:
+
+* `401 Unauthorized`;
+* `429 Too Many Requests`;
+* `500 Internal Server Error`;
+* Timeout;
+* Mất kết nối mạng.
+
+---
+
+### Quality Bar 6 — Response Time
+
+* Thao tác bôi đen phải cập nhật thanh trạng thái trong vòng **300 ms**.
+* Trang PDF đang xem phải được cập nhật trong vòng **500 ms** sau khi người dùng cuộn ổn định.
+* Câu trả lời AI đầu tiên phải bắt đầu hiển thị trong vòng **10 giây** với ít nhất **90%** request hợp lệ.
+* Quiz phải được hiển thị trong vòng **15 giây** với ít nhất **90%** request hợp lệ.
+
+**Cách kiểm thử:** Đo thời gian từ lúc người dùng thực hiện hành động đến lúc giao diện hoặc API bắt đầu phản hồi.
+
+---
+
+### Quality Bar 7 — UI State & Cleanup
+
+* Sau khi gửi câu hỏi thành công, nội dung bôi đen và nét vẽ tạm thời phải được dọn dẹp đúng theo thiết kế.
+* Nút `Xóa bôi đen` và `Xóa nét vẽ` phải hoạt động trên tất cả các trang.
+* Việc dọn dẹp không được xóa nội dung PDF hoặc làm thay đổi tài liệu gốc.
+* Khi request gửi thất bại, nội dung bôi đen không nên bị mất trước khi người dùng có thể thử lại.
+* Tất cả các ca kiểm thử dọn dẹp giao diện bắt buộc phải vượt qua.
+
+---
+
+### Quality Bar 8 — Error Handling
+
+Hệ thống phải xử lý được các trường hợp:
+
+* Không có văn bản được chọn;
+* Trang PDF không có TextLayer;
+* File PDF lỗi hoặc không đọc được;
+* Phản hồi AI không đúng JSON;
+* Hết quota;
+* Timeout;
+* Mất kết nối mạng.
+
+Mỗi lỗi phải đáp ứng các yêu cầu sau:
+
+* Có thông báo cụ thể, dễ hiểu;
+* Có hướng dẫn hành động tiếp theo;
+* Không làm ứng dụng bị treo;
+* Không gây màn hình trắng;
+* Không làm mất toàn bộ trạng thái học tập.
+
+---
+
+### Tiêu chí nghiệm thu cuối cùng
+
+Prototype được coi là đạt Quality Bar khi:
+
+1. Không còn lỗi nghiêm trọng làm ứng dụng bị treo hoặc không thể tiếp tục sử dụng.
+2. Toàn bộ luồng chính gồm hỏi theo đoạn bôi đen, hỏi theo trang, tạo Quiz và fallback API đều hoạt động.
+3. Tất cả tiêu chí bắt buộc đạt ngưỡng đã quy định.
+4. Các trường hợp không đạt phải được ghi lại trong test report, kèm nguyên nhân và mức độ ảnh hưởng.
 
 ---
 
